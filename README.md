@@ -45,6 +45,10 @@ Review the saved plan and confirm the tenancy, shape, quota, and planned additio
 
 The VM starts from the newest matching Ubuntu 24.04 ARM64 platform image, or from `ubuntu_image_ocid` if supplied. Routine publication of new images does not replace an existing lab. For an intentional rebuild, review a plan with `-replace=oci_core_instance.lab`, then apply the saved plan.
 
+## Daily Ampere retry
+
+The local Codex automation calls `automation/try_ampere.py` using the `K3S_LAB_AUTOMATION` OCI signing profile, Terraform 1.17.2 from mise, and the existing Terraform state. The script checks Ampere capacity in São Paulo and the tenancy's compute and storage inventory, then applies a saved plan only if its sole infrastructure change is creation of the approved private VM. After the script verifies that the VM is running, Codex sends a Bark notification and records its delivery locally. Use `automation/try_ampere.py --check` with Python 3 to verify the profile and plan without applying.
+
 ## Local checks
 
 Run these checks from the repository root after `terraform -chdir=terraform init`:
