@@ -1,6 +1,6 @@
 # Oracle K3s Lab
 
-This repository holds a single-node K3s lab for Kubernetes administration practice. The Oracle Cloud infrastructure is in [terraform/](terraform/). The first deployment creates the private Ubuntu host and its networking. K3s, Istio, and application manifests can be maintained separately as the lab grows.
+This repository holds a single-node K3s lab for Kubernetes administration practice. The Oracle Cloud infrastructure is in [terraform/](terraform/), and Kubernetes manifests are organized by namespace under [kubernetes/](kubernetes/).
 
 ## Architecture
 
@@ -71,6 +71,16 @@ The scoped Checkov exceptions cover empty subnet ingress lists and stateful ingr
 3. Verify that OpenSSH from the Mac reaches the host's Tailscale address. Let the temporary Bastion session expire. Update `bastion_client_cidr` in Terraform if the workstation's public IPv4 changes and you need recovery access.
 
 [OCI SSH port forwarding](https://docs.oracle.com/en-us/iaas/Content/Bastion/Tasks/create-session-port-forwarding.htm) · [Install Tailscale on Linux](https://tailscale.com/docs/install/linux)
+
+## Access the K3s cluster
+
+From a workstation connected to the tailnet, use the `k3s-lab-01` context and a compatible `kubectl` client.
+
+```sh
+kubectl --context k3s-lab-01 get nodes
+```
+
+The server uses the K3s defaults, including bundled containerd. Its `/etc/rancher/k3s/config.yaml` includes the VM's Tailscale DNS name and IP in `tls-san` for API access over the tailnet. To set up another workstation, copy the admin kubeconfig from `/etc/rancher/k3s/k3s.yaml` through SSH, set its server to the VM's Tailscale DNS name on HTTPS port 6443, and import it as the `k3s-lab-01` context. Keep this credential private and refresh the workstation's copy before its client certificate expires. [K3s cluster access](https://docs.k3s.io/cluster-access)
 
 ## Add public Istio ingress
 
