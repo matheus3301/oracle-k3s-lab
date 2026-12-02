@@ -72,6 +72,17 @@ The scoped Checkov exceptions cover empty subnet ingress lists and stateful ingr
 
 [OCI SSH port forwarding](https://docs.oracle.com/en-us/iaas/Content/Bastion/Tasks/create-session-port-forwarding.htm) · [Install Tailscale on Linux](https://tailscale.com/docs/install/linux)
 
+## Install K3s
+
+Before running the K3s installer, set `tls-san` in `/etc/rancher/k3s/config.yaml` to include the VM's Tailscale DNS name and IP. Add the following to `/etc/rancher/k3s/config.yaml.d/10-disable-traefik.yaml` to disable the packaged ingress controller. The lab reserves ingress for a future Istio ambient deployment. [K3s installer](https://docs.k3s.io/quick-start)
+
+```yaml
+disable+:
+  - traefik
+```
+
+K3s uses bundled containerd. Since K3s v1.37, the bundled Gateway API CRDs are installed independently of Traefik. [K3s configuration files](https://docs.k3s.io/installation/configuration#configuration-file) · [K3s Gateway API](https://docs.k3s.io/networking/networking-services#gateway-api)
+
 ## Access the K3s cluster
 
 From a workstation connected to the tailnet, use the `k3s-lab-01` context and a compatible `kubectl` client.
@@ -80,7 +91,7 @@ From a workstation connected to the tailnet, use the `k3s-lab-01` context and a 
 kubectl --context k3s-lab-01 get nodes
 ```
 
-The server uses the K3s defaults, including bundled containerd. Its `/etc/rancher/k3s/config.yaml` includes the VM's Tailscale DNS name and IP in `tls-san` for API access over the tailnet. To set up another workstation, copy the admin kubeconfig from `/etc/rancher/k3s/k3s.yaml` through SSH, set its server to the VM's Tailscale DNS name on HTTPS port 6443, and import it as the `k3s-lab-01` context. Keep this credential private and refresh the workstation's copy before its client certificate expires. [K3s cluster access](https://docs.k3s.io/cluster-access)
+To set up another workstation, copy the admin kubeconfig from `/etc/rancher/k3s/k3s.yaml` through SSH, set its server to the VM's Tailscale DNS name on HTTPS port 6443, and import it as the `k3s-lab-01` context. Keep this credential private and refresh the workstation's copy before its client certificate expires. [K3s cluster access](https://docs.k3s.io/cluster-access)
 
 ## Add public Istio ingress
 
