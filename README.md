@@ -1,0 +1,81 @@
+# Oracle K3s Lab
+
+This repository holds a single-node K3s lab for Kubernetes administration practice. The Oracle Cloud infrastructure is in [terraform/](terraform/). The first deployment creates the private Ubuntu host and its networking. K3s, Istio, and application manifests can be maintained separately as the lab grows.
+
+## Architecture
+
+| Resource | Configuration |
+| --- | --- |
+| Compute | k3s-lab-01, Ubuntu 24.04 ARM64, Ampere A1 Flex, 2 OCPUs, 12 GB RAM, 50 GB balanced boot volume |
+| VCN | k3s-lab-vcn, 10.70.0.0/16, São Paulo |
+| Private subnet | k3s-lab-private, 10.70.20.0/24, outbound IPv4 through the NAT Gateway |
+| Public subnet | k3s-lab-public, 10.70.10.0/24, routes to the Internet Gateway for future ingress |
+| Administration | OCI Bastion for bootstrap. OpenSSH over the existing Tailscale tailnet after enrollment |
+| Public ingress | One optional OCI Network Load Balancer that forwards HTTP and/or HTTPS to Istio gateway NodePorts |
+
+The VM has a private IP, requires IMDSv2, and uses the OCI-managed default boot-volume encryption at rest with paravirtual encryption in transit. The instance security group allows SSH from the Bastion endpoint. The Bastion accepts connections from a single workstation IPv4 address. The Kubernetes API is reached through the tailnet. The public subnet has an empty security list. Enabling an NLB listener adds access only on its public port, with backend rules bound to the NLB security group.
+
+The shape and volume fit the published Always Free allowance in an eligible São Paulo home-region tenancy with sufficient remaining quota. The Oracle API checks physical Ampere capacity when it launches the instance. [Always Free limits](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm#compute)
+
+## Review and deploy
+
+Use Terraform 1.17.x and the locked Oracle provider. This personal lab uses local state. Keep the state and plan on a private, encrypted filesystem. Use a shared backend with locking before collaborating.
+
+From the repository root, configure a local OCI CLI profile with a short-lived security token:
+
+```sh
+oci session authenticate --region sa-saopaulo-1 --profile-name K3S_LAB
+cd terraform
+cp terraform.tfvars.example terraform.tfvars
+export TF_VAR_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"
+```
+
+In the local `terraform.tfvars` file, enter the tenancy OCID and the workstation's current public IPv4 address with a `/32` suffix. A preconfigured OCI API key profile also works by setting `oci_auth = "APIKey"` and `oci_profile` to that profile. Keep OCI credentials, SSH private keys, and Tailscale credentials outside Terraform. [OCI provider authentication](https://docs.oracle.com/en-us/iaas/Content/dev/terraform/configuring.htm)
+
+```sh
+terraform init
+terraform fmt -check -recursive
+terraform validate
+terraform test
+terraform plan -out=lab.tfplan
+terraform show lab.tfplan
+```
+
+Review the saved plan and confirm the tenancy, shape, quota, and planned additions before running `terraform apply lab.tfplan`. The tests use a mocked provider. A real plan checks authenticated OCI reads, and a real apply checks provisioning and capacity.
+
+The VM starts from the newest matching Ubuntu 24.04 ARM64 platform image, or from `ubuntu_image_ocid` if supplied. Routine publication of new images does not replace an existing lab. For an intentional rebuild, review a plan with `-replace=oci_core_instance.lab`, then apply the saved plan.
+
+## Local checks
+
+Run these checks from the repository root after `terraform -chdir=terraform init`:
+
+```sh
+terraform -chdir=terraform fmt -check -recursive
+terraform -chdir=terraform validate
+terraform -chdir=terraform test
+tflint --chdir=terraform
+trivy config --exit-code 1 --skip-dirs terraform/.terraform terraform
+checkov -d terraform --framework terraform
+```
+
+The scoped Checkov exceptions cover empty subnet ingress lists and stateful ingress rules. The empty lists keep subnet-wide ingress closed, and the instance and NLB network security groups define permitted connections. Stateful rules track response traffic. [OCI security rules](https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/securityrules.htm)
+
+## First SSH connection
+
+1. In the OCI Console, open the Bastion identified by the `bastion_ocid` output. Create a 30-minute **SSH port forwarding session** targeting the `instance_private_ip` output on TCP port 22. Supply the public key for the Bastion session and use the Console's generated SSH tunnel command.
+2. Through that tunnel, sign in as `ubuntu` with the VM's SSH key. Install Tailscale, run `sudo tailscale up`, and open its authentication link to add the host to the existing tailnet.
+3. Verify that OpenSSH from the Mac reaches the host's Tailscale address. Let the temporary Bastion session expire. Update `bastion_client_cidr` in Terraform if the workstation's public IPv4 changes and you need recovery access.
+
+[OCI SSH port forwarding](https://docs.oracle.com/en-us/iaas/Content/Bastion/Tasks/create-session-port-forwarding.htm) · [Install Tailscale on Linux](https://tailscale.com/docs/install/linux)
+
+## Add public Istio ingress
+
+Configure the Istio ingress gateway's Kubernetes Service with known NodePorts. Then set `ingress_node_ports` in the local variables file, for example:
+
+```hcl
+ingress_node_ports = {
+  https = 30443
+}
+```
+
+Terraform creates one public NLB with an HTTPS TCP listener, a TCP health check, and a backend pointing to the VM's private IP. TLS terminates at Istio. Use the `http` key to add TCP port 80 when a lab needs it. Setting the map back to `{}` removes the NLB and its ingress rules while retaining the VCN, subnets, Bastion, and VM. Review that plan before applying. For a full teardown, review a separate `terraform plan -destroy -out=destroy.tfplan`, including the VM and its boot volume, before applying it. Keep the plan and state private. [OCI NLB backends](https://docs.oracle.com/en-us/iaas/Content/NetworkLoadBalancer/BackendServers/backend-server-management.htm) · [Istio ingress gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/ingress-control/)

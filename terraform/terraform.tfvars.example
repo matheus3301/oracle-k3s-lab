@@ -1,0 +1,7 @@
+tenancy_ocid        = "ocid1.tenancy.oc1..replace-me"
+bastion_client_cidr = "192.0.2.10/32" # Replace the documentation address with your workstation's public IPv4 /32.
+
+# Set when the Istio gateway is ready.
+# ingress_node_ports = {
+#   https = 30443
+# }
