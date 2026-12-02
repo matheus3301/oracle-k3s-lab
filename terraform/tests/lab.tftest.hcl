@@ -51,6 +51,8 @@ run "private_lab" {
       length(oci_core_security_list.private.ingress_security_rules) == 0 &&
       !oci_core_network_security_group_security_rule.bastion_ssh.stateless &&
       one(oci_core_instance.lab.instance_options).are_legacy_imds_endpoints_disabled &&
+      one(oci_core_instance.lab.launch_options).network_type == "PARAVIRTUALIZED" &&
+      one(oci_core_instance.lab.launch_options).boot_volume_type == "PARAVIRTUALIZED" &&
       one(oci_core_instance.lab.launch_options).is_pv_encryption_in_transit_enabled
     )
     error_message = "The lab requires NSG-only ingress, stateful Bastion SSH, IMDSv2, and encrypted boot volume traffic."

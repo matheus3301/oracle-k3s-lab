@@ -180,6 +180,8 @@ resource "oci_core_instance" "lab" {
   }
 
   launch_options {
+    boot_volume_type                    = "PARAVIRTUALIZED"
+    network_type                        = "PARAVIRTUALIZED"
     is_pv_encryption_in_transit_enabled = true
   }
 
