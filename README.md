@@ -94,12 +94,14 @@ To set up another workstation, copy the admin kubeconfig from `/etc/rancher/k3s/
 
 ## Add public Istio ingress
 
-Configure the Istio ingress gateway's Kubernetes Service with known NodePorts. Then set `ingress_node_ports` in the local variables file, for example:
+The public smoke test uses an Istio-managed gateway and serves the [Hello World application](kubernetes/hello-world/) at `/`. Apply the [gateway ConfigMap](kubernetes/istio-system/public-gateway-ConfigMap.yaml) and [Gateway](kubernetes/istio-system/public-Gateway.yaml) in `istio-system`, then apply the application namespace and its manifests. The gateway accepts routes from namespaces labeled `k3s-lab-ingress: public`.
+
+Set `ingress_node_ports` in the local variables file. The test gateway's HTTP NodePort is `30080`.
 
 ```hcl
 ingress_node_ports = {
-  https = 30443
+  http = 30080
 }
 ```
 
-Terraform creates one public NLB with an HTTPS TCP listener, a TCP health check, and a backend pointing to the VM's private IP. TLS terminates at Istio. Use the `http` key to add TCP port 80 when a lab needs it. Setting the map back to `{}` removes the NLB and its ingress rules while retaining the VCN, subnets, Bastion, and VM. Review that plan before applying. For a full teardown, review a separate `terraform plan -destroy -out=destroy.tfplan`, including the VM and its boot volume, before applying it. Keep the plan and state private. [OCI NLB backends](https://docs.oracle.com/en-us/iaas/Content/NetworkLoadBalancer/BackendServers/backend-server-management.htm) · [Istio ingress gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/ingress-control/)
+Terraform creates one public NLB with a TCP port 80 listener, a TCP health check, and a backend pointing to the VM's private IP. After applying the plan and waiting for the backend to become healthy, use `terraform output -raw network_load_balancer_public_ip` to get the public address. For a future HTTPS lab, configure TLS on the Istio Gateway and set the `https` key to its NodePort. Setting the map back to `{}` removes the NLB and its ingress rules while retaining the VCN, subnets, Bastion, and VM. Review that plan before applying. For a full teardown, review a separate `terraform plan -destroy -out=destroy.tfplan`, including the VM and its boot volume, before applying it. Keep the plan and state private. [OCI NLB backends](https://docs.oracle.com/en-us/iaas/Content/NetworkLoadBalancer/BackendServers/backend-server-management.htm) · [Istio ingress gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/ingress-control/)
