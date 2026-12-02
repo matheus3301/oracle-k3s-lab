@@ -74,11 +74,10 @@ The scoped Checkov exceptions cover empty subnet ingress lists and stateful ingr
 
 ## Install K3s
 
-Before running the K3s installer, set `tls-san` in `/etc/rancher/k3s/config.yaml` to include the VM's Tailscale DNS name and IP. Add the following to `/etc/rancher/k3s/config.yaml.d/10-disable-traefik.yaml` to disable the packaged ingress controller. The lab reserves ingress for a future Istio ambient deployment. [K3s installer](https://docs.k3s.io/quick-start)
+Before running the K3s installer, set `tls-san` in `/etc/rancher/k3s/config.yaml` to include the VM's Tailscale DNS name and IP. Copy the versioned [server configuration](setup/k3s/config.yaml) to `/etc/rancher/k3s/config.yaml.d/10-disable-traefik.yaml` on the VM. It disables the packaged Traefik ingress controller. [K3s installer](https://docs.k3s.io/quick-start)
 
-```yaml
-disable+:
-  - traefik
+```sh
+sudo install -D -m 0600 setup/k3s/config.yaml /etc/rancher/k3s/config.yaml.d/10-disable-traefik.yaml
 ```
 
 K3s uses bundled containerd. Since K3s v1.37, the bundled Gateway API CRDs are installed independently of Traefik. [K3s configuration files](https://docs.k3s.io/installation/configuration#configuration-file) · [K3s Gateway API](https://docs.k3s.io/networking/networking-services#gateway-api)
