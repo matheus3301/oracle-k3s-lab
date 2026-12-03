@@ -17,11 +17,12 @@ override_data {
 }
 
 variables {
-  admin_api_signing_key = null
-  bastion_client_cidr   = "192.0.2.10/32"
-  ingress_node_ports    = {}
-  ssh_public_key        = "ssh-ed25519 AAAATESTEXAMPLE fixture"
-  tenancy_ocid          = "ocid1.tenancy.oc1..example"
+  admin_api_signing_key  = null
+  bastion_client_cidr    = "192.0.2.10/32"
+  enable_private_ingress = false
+  ingress_node_ports     = {}
+  ssh_public_key         = "ssh-ed25519 AAAATESTEXAMPLE fixture"
+  tenancy_ocid           = "ocid1.tenancy.oc1..example"
 }
 
 run "private_lab" {
