@@ -1,0 +1,53 @@
+fullnameOverride: zot
+service:
+  type: ClusterIP
+persistence: true
+pvc:
+  storage: 8Gi
+  storageClassName: local-path
+test:
+  enabled: false
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+externalSecrets:
+  - secretName: zot-htpasswd
+    mountPath: /etc/zot-auth
+mountConfig: true
+configFiles:
+  config.json: |-
+    {
+      "storage": { "rootDirectory": "/var/lib/registry", "gc": true },
+      "http": {
+        "address": "0.0.0.0",
+        "port": "5000",
+        "compat": ["docker2s2"],
+        "auth": { "htpasswd": { "path": "/etc/zot-auth/htpasswd" } },
+        "accessControl": {
+          "repositories": {
+            "**": {
+              "policies": [
+                { "users": ["lab-push"], "actions": ["read", "create", "update"] },
+                { "users": ["lab-pull"], "actions": ["read"] }
+              ]
+            },
+            "labs/**": {
+              "anonymousPolicy": ["read"],
+              "policies": [
+                { "users": ["lab-push"], "actions": ["read", "create", "update"] },
+                { "users": ["lab-pull"], "actions": ["read"] }
+              ]
+            }
+          }
+        }
+      },
+      "extensions": {
+        "search": { "enable": true },
+        "ui": { "enable": true }
+      },
+      "log": { "level": "info" }
+    }

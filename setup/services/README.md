@@ -1,0 +1,74 @@
+# Metrics and registry
+
+VictoriaMetrics Single scrapes the API server, kubelet cAdvisor metrics, and Istio pods every 30 seconds and retains data for two days. Grafana provisions the `K3s Lab Overview` dashboard and a Prometheus-compatible data source backed by VictoriaMetrics. Grafana and Zot use the private Istio Gateway and DNS-only records. Connect to Tailscale and accept the private VIP subnet route to open either URL.
+
+| Service | Access | PVC request |
+| --- | --- | --- |
+| VictoriaMetrics | `http://victoria-metrics.monitoring.svc:8428` | 5 GiB |
+| Grafana | `https://grafana.javazap.dev/` | 1 GiB |
+| Zot | `https://registry.javazap.dev/` | 8 GiB |
+
+The `local-path` volumes share the VM boot filesystem. The PVC requests describe allocation and the filesystem provides the available capacity.
+
+## Prepare namespaces and credentials
+
+Run from the repository root. The credential bootstrap uses Python 3 and Apache `htpasswd`. It creates the Kubernetes Secrets once and reuses them on repeat runs.
+
+```sh
+kube() { kubectl --context k3s-lab-01 "$@"; }
+
+kube apply -f kubernetes/manifests/monitoring/monitoring-Namespace.yaml \
+  -f kubernetes/manifests/registry/registry-Namespace.yaml \
+  -f kubernetes/manifests/monitoring/grafana-overview-ConfigMap.yaml
+python3 setup/services/bootstrap-secrets.py
+```
+
+## Deploy services and routes
+
+Apply the three releases to a bootstrapped lab. Apply their routes once the private Istio Gateway, wildcard certificate, and ExternalDNS are ready.
+
+```sh
+helmfile -f kubernetes/helmfile.yaml -l name=victoria-metrics -l name=grafana -l name=zot apply
+kube apply -f kubernetes/manifests/monitoring/grafana-https-HTTPRoute.yaml \
+  -f kubernetes/manifests/registry/zot-https-HTTPRoute.yaml
+```
+
+## Browse, publish, and pull images
+
+Grafana opens the overview dashboard as an anonymous Viewer over the tailnet. For administration, select **Sign in** and use `admin`. On macOS, copy the initial password from the Kubernetes Secret and paste it into the login form.
+
+```sh
+kube -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' |
+  base64 --decode | pbcopy
+```
+
+Select **Continue as guest** in the Zot UI to browse images under `labs/` over the tailnet. That repository prefix also allows anonymous pulls. Log in with the publisher credential to push images. Use `linux/arm64` when building for the lab. Zot accepts OCI images and Docker schema 2 manifests. [Zot Docker compatibility](https://zotregistry.dev/v2.1.23/articles/docker/)
+
+```sh
+kube -n registry get secret zot-publisher -o jsonpath='{.data.\.dockerconfigjson}' |
+  base64 --decode |
+  jq -r '.auths["registry.javazap.dev"].auth' |
+  base64 --decode |
+  cut -d: -f2- |
+  docker login registry.javazap.dev --username lab-push --password-stdin
+```
+
+Zot's `lab-pull` credential has read access. For images outside `labs/` or to practice authenticated pulls, set `exercise_namespace` to an existing exercise namespace, copy the `zot-pull` Secret there, and reference it under the Pod spec's `imagePullSecrets`. Use `registry.javazap.dev/labs/arm64-smoke:v1` for a pull test.
+
+```sh
+exercise_namespace=cka-lab
+kube -n registry get secret zot-pull -o json |
+  jq --arg ns "$exercise_namespace" '{apiVersion, kind, type, data, metadata: {name: .metadata.name, namespace: $ns}}' |
+  kube apply --server-side -f -
+```
+
+## Resource budgets
+
+| Container | CPU request / limit | Memory request / limit |
+| --- | --- | --- |
+| VictoriaMetrics | `150m` / `600m` | `256Mi` / `768Mi` |
+| Grafana | `100m` / `400m` | `320Mi` / `512Mi` |
+| Grafana volume permissions init | `10m` / `100m` | `16Mi` / `64Mi` |
+| Zot | `50m` / `500m` | `128Mi` / `512Mi` |
+
+Review CPU and memory requests and limits for every deployed container, including init containers, in `helmfile template` before applying. Check actual CPU and memory with `kubectl top pods --containers` after startup and under representative load.

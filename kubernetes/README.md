@@ -4,6 +4,8 @@ Place each namespaced manifest in `manifests/<namespace>/` using its `metadata.n
 
 Name each file `<metadata.name>-<kind>.yaml`. Copy the `kind` field exactly, including its capitalization. Examples include `Deployment`, `ConfigMap`, and `PersistentVolumeClaim`.
 
+Review CPU and memory requests and limits for every workload container, including init containers, before applying. Check live usage after rollout and adjust the requests against the observed workload.
+
 ```text
 kubernetes/
   helmfile.yaml
@@ -19,7 +21,7 @@ kubernetes/
 
 The [Helmfile](helmfile.yaml) pins the chart versions, sets the release values, and orders dependencies. It uses the `k3s-lab-01` context. Helmfile matches the existing releases by name and namespace. Install [Helmfile](https://helmfile.readthedocs.io/en/stable/#installation) and its [Helm Diff plugin](https://github.com/databus23/helm-diff#install) on your workstation.
 
-For a fresh cluster, confirm the K3s Gateway API CRDs are ready, apply the Istio namespace manifest, and complete the [Bitwarden bootstrap](../setup/external-secrets/) before applying all releases.
+For a fresh cluster, confirm the K3s Gateway API CRDs are ready and apply the Istio namespace manifest. Complete the [Bitwarden bootstrap](../setup/external-secrets/) and [prepare the metrics and registry namespaces and credentials](../setup/services/#prepare-namespaces-and-credentials) before applying all releases.
 
 ```sh
 kubectl --context k3s-lab-01 wait --for=condition=Established crd/httproutes.gateway.networking.k8s.io --timeout=120s
@@ -32,6 +34,8 @@ For routine changes on the bootstrapped cluster, export `CLOUDFLARE_ZONE_ID` wit
 helmfile -f kubernetes/helmfile.yaml diff
 helmfile -f kubernetes/helmfile.yaml apply
 ```
+
+The lab runs VictoriaMetrics Single, Grafana, and Zot. The [services runbook](../setup/services/) covers bootstrap, private access, and container resource budgets.
 
 ### Istio ambient
 

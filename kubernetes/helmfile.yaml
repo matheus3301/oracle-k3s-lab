@@ -9,6 +9,13 @@ repositories:
     oci: true
   - name: external-dns
     url: https://kubernetes-sigs.github.io/external-dns/
+  - name: vm
+    url: https://victoriametrics.github.io/helm-charts/
+  - name: grafana-community
+    url: https://grafana-community.github.io/helm-charts
+  - name: project-zot
+    url: ghcr.io/project-zot/helm-charts
+    oci: true
 
 helmDefaults:
   kubeContext: k3s-lab-01
@@ -86,3 +93,26 @@ releases:
       - external-secrets/external-secrets
     values:
       - external-dns.values.yaml.gotmpl
+
+  - name: victoria-metrics
+    namespace: monitoring
+    chart: vm/victoria-metrics-single
+    version: 0.52.0
+    values:
+      - victoria-metrics.values.yaml
+
+  - name: grafana
+    namespace: monitoring
+    chart: grafana-community/grafana
+    version: 14.7.1
+    needs:
+      - monitoring/victoria-metrics
+    values:
+      - grafana.values.yaml
+
+  - name: zot
+    namespace: registry
+    chart: project-zot/zot
+    version: 0.1.136
+    values:
+      - zot.values.yaml

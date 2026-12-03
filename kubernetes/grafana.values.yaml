@@ -1,0 +1,63 @@
+admin:
+  existingSecret: grafana-admin
+rbac:
+  create: false
+automountServiceAccountToken: false
+testFramework:
+  enabled: false
+deploymentStrategy:
+  type: Recreate
+persistence:
+  enabled: true
+  storageClassName: local-path
+  size: 1Gi
+initChownData:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+resources:
+  requests:
+    cpu: 100m
+    memory: 320Mi
+  limits:
+    cpu: 400m
+    memory: 512Mi
+grafana.ini:
+  server:
+    root_url: https://grafana.javazap.dev/
+  security:
+    cookie_secure: true
+  auth.anonymous:
+    enabled: true
+    org_role: Viewer
+  dashboards:
+    default_home_dashboard_path: /var/lib/grafana/dashboards/lab/lab-overview.json
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: VictoriaMetrics
+        uid: victoria-metrics
+        type: prometheus
+        access: proxy
+        url: http://victoria-metrics:8428
+        isDefault: true
+        editable: false
+        jsonData:
+          timeInterval: 30s
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: lab
+        type: file
+        disableDeletion: true
+        allowUiUpdates: false
+        options:
+          path: /var/lib/grafana/dashboards/lab
+dashboardsConfigMaps:
+  lab: grafana-overview

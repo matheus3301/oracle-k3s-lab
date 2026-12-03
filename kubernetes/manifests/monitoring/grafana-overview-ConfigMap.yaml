@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-overview
+  namespace: monitoring
+data:
+  lab-overview.json: |
+    {
+      "uid": "k3s-lab-overview",
+      "title": "K3s Lab Overview",
+      "schemaVersion": 41,
+      "editable": false,
+      "time": { "from": "now-1h", "to": "now" },
+      "refresh": "30s",
+      "panels": [
+        {
+          "id": 1,
+          "title": "Scrape targets up",
+          "type": "timeseries",
+          "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoria-metrics" },
+          "targets": [{ "refId": "A", "expr": "sum by (job) (up)", "legendFormat": "{{job}}" }]
+        },
+        {
+          "id": 2,
+          "title": "Istio gateway requests per second",
+          "type": "timeseries",
+          "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoria-metrics" },
+          "targets": [{ "refId": "A", "expr": "sum by (gateway, response_code) (rate(istio_requests_total{gateway!=\"\"}[5m]))", "legendFormat": "{{gateway}} {{response_code}}" }]
+        },
+        {
+          "id": 3,
+          "title": "Container CPU cores by namespace",
+          "type": "timeseries",
+          "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoria-metrics" },
+          "targets": [{ "refId": "A", "expr": "sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\",pod!=\"\"}[5m]))", "legendFormat": "{{namespace}}" }]
+        },
+        {
+          "id": 4,
+          "title": "Container working set by namespace",
+          "type": "timeseries",
+          "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "victoria-metrics" },
+          "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+          "targets": [{ "refId": "A", "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\",pod!=\"\"})", "legendFormat": "{{namespace}}" }]
+        }
+      ]
+    }
