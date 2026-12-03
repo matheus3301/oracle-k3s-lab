@@ -53,12 +53,13 @@ flowchart TB
 
 ### Public and private request paths
 
-Cloudflare publishes DNS-only records for both NLBs. The private hostname resolves to the private VIP, and clients use the approved Tailscale host route to reach it.
+Cloudflare proxies the public hostname to the public NLB. The DNS-only private hostname resolves to the private VIP, and clients use the approved Tailscale host route to reach it.
 
 ```mermaid
 flowchart LR
     Browser["Public browser"]
-    DNS["Cloudflare DNS · DNS only"]
+    DNS["Cloudflare DNS"]
+    Proxy["Cloudflare proxy"]
     PublicNLB["Public NLB<br/>TCP 80 and 443"]
     Tailnet["Tailscale client"]
     Router["Subnet router on k3s-lab-01"]
@@ -72,7 +73,7 @@ flowchart LR
     end
 
     Browser -. "hello-public.javazap.dev" .-> DNS
-    Browser -->|HTTP or HTTPS| PublicNLB --> Public
+    Browser -->|HTTP or HTTPS| Proxy --> PublicNLB --> Public
     Public -->|hello-public.javazap.dev| HelloPublic
     Tailnet -. "hello-private.javazap.dev" .-> DNS
     Tailnet -->|Tailnet tunnel| Router -->|10.70.20.10/32| PrivateNLB
@@ -207,7 +208,7 @@ For rollback, remove the private route and Gateway manifests, withdraw the priva
 
 Apply the [Let's Encrypt issuer](kubernetes/manifests/cert-manager/letsencrypt-javazap-ClusterIssuer.yaml) and [wildcard Certificate](kubernetes/manifests/istio-system/javazap-dev-wildcard-Certificate.yaml) using the synced Cloudflare DNS-01 token. cert-manager manages one `*.javazap.dev` certificate in `istio-system/javazap-dev-wildcard-tls`. Both Gateways reference that Secret on their `https` listener. The certificate covers single-label subdomains of `javazap.dev`. [cert-manager DNS-01](https://cert-manager.io/docs/configuration/acme/dns01/) · [Let's Encrypt wildcard challenges](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge)
 
-Label an application's namespace with `k3s-lab-ingress: public` or `k3s-lab-ingress: private`. Set its exact hostname on the `HTTPRoute` and attach it to the corresponding Gateway's `https` section. Label the route `k3s-lab-dns: public` to let ExternalDNS publish its Gateway's address in Cloudflare. The wildcard certificate and DNS records have separate lifecycles. Let's Encrypt logs the wildcard in public Certificate Transparency logs. [Gateway API TLS](https://gateway-api.sigs.k8s.io/guides/tls/) · [Let's Encrypt Certificate Transparency](https://letsencrypt.org/docs/ct-logs/)
+Label an application's namespace with `k3s-lab-ingress: public` or `k3s-lab-ingress: private`. Set its exact hostname on the `HTTPRoute` and attach it to the corresponding Gateway's `https` section. Label the route `k3s-lab-dns: public` to let ExternalDNS publish its Gateway's address in Cloudflare. Set `external-dns.kubernetes.io/cloudflare-proxied` to `"true"` on public HTTPS routes and `"false"` on private HTTPS routes. The wildcard certificate and DNS records have separate lifecycles. Let's Encrypt logs the wildcard in public Certificate Transparency logs. [ExternalDNS for Gateway API](https://kubernetes-sigs.github.io/external-dns/v0.24.0/docs/sources/gateway-api/) · [Gateway API TLS](https://gateway-api.sigs.k8s.io/guides/tls/) · [Let's Encrypt Certificate Transparency](https://letsencrypt.org/docs/ct-logs/)
 
 ## Check both ingress paths
 

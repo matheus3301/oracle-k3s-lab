@@ -5,6 +5,8 @@ metadata:
   namespace: hello-public
   labels:
     k3s-lab-dns: public
+  annotations:
+    external-dns.kubernetes.io/cloudflare-proxied: "true"
 spec:
   parentRefs:
     - name: public
