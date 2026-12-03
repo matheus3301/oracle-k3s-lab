@@ -1,0 +1,88 @@
+repositories:
+  - name: istio
+    url: https://blob.istio.io/istio-release/charts
+  - name: jetstack
+    url: quay.io/jetstack/charts
+    oci: true
+  - name: external-secrets
+    url: ghcr.io/external-secrets/charts
+    oci: true
+  - name: external-dns
+    url: https://kubernetes-sigs.github.io/external-dns/
+
+helmDefaults:
+  kubeContext: k3s-lab-01
+  createNamespace: false
+  wait: true
+  timeout: 300
+  diffArgs:
+    - --suppress-secrets
+
+releases:
+  - name: istio-base
+    namespace: istio-system
+    chart: istio/base
+    version: 1.32.1
+
+  - name: istiod
+    namespace: istio-system
+    chart: istio/istiod
+    version: 1.32.1
+    needs:
+      - istio-system/istio-base
+    values:
+      - profile: ambient
+
+  - name: istio-cni
+    namespace: istio-system
+    chart: istio/cni
+    version: 1.32.1
+    needs:
+      - istio-system/istiod
+    values:
+      - profile: ambient
+        global:
+          platform: k3s
+
+  - name: ztunnel
+    namespace: istio-system
+    chart: istio/ztunnel
+    version: 1.32.1
+    needs:
+      - istio-system/istio-cni
+
+  - name: cert-manager
+    namespace: cert-manager
+    chart: jetstack/cert-manager
+    version: v1.21.3
+    createNamespace: true
+    values:
+      - crds:
+          enabled: true
+        config:
+          gatewayAPI:
+            enabled: true
+
+  - name: external-secrets
+    namespace: external-secrets
+    chart: external-secrets/external-secrets
+    version: 2.15.0
+    needs:
+      - cert-manager/cert-manager
+    values:
+      - bitwarden-sdk-server:
+          enabled: true
+        crds:
+          createPushSecret: false
+          createClusterPushSecret: false
+        processPushSecret: false
+        processClusterPushSecret: false
+
+  - name: external-dns
+    namespace: external-dns
+    chart: external-dns/external-dns
+    version: 1.24.0
+    needs:
+      - external-secrets/external-secrets
+    values:
+      - external-dns.values.yaml.gotmpl

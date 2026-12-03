@@ -1,6 +1,6 @@
 # Oracle K3s Lab
 
-This repository holds a single-node K3s lab for Kubernetes administration practice. The Oracle Cloud infrastructure is in [terraform/](terraform/). The [kubernetes/](kubernetes/) directory holds manifests by namespace and Helm values by release.
+This repository holds a single-node K3s lab for Kubernetes administration practice. The Oracle Cloud infrastructure is in [terraform/](terraform/). The [kubernetes/](kubernetes/) directory holds the Helmfile and manifests by namespace.
 
 ## Architecture
 
@@ -187,7 +187,7 @@ ingress_node_ports = {
 
 Terraform configures one public NLB with TCP listeners on ports 80 and 443 and a TCP health check per backend. Run `terraform output -raw network_load_balancer_public_ip` in `terraform/` and match the result to the target annotation in the [public Gateway](kubernetes/manifests/istio-system/public-Gateway.yaml). Update that annotation if the NLB's public IP changes. [OCI NLB backends](https://docs.oracle.com/en-us/iaas/Content/NetworkLoadBalancer/BackendServers/backend-server-management.htm)
 
-Sync the Cloudflare Secrets and install [ExternalDNS](kubernetes/helm/#externaldns). Once the [shared wildcard certificate](#shared-wildcard-tls) is ready, apply the [gateway ConfigMap](kubernetes/manifests/istio-system/public-gateway-ConfigMap.yaml), the public Gateway, and the Hello World manifests. ExternalDNS publishes the hostname from the HTTPS route. [Istio secure gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/secure-ingress/)
+Sync the Cloudflare Secrets and install [ExternalDNS](kubernetes/#externaldns). Once the [shared wildcard certificate](#shared-wildcard-tls) is ready, apply the [gateway ConfigMap](kubernetes/manifests/istio-system/public-gateway-ConfigMap.yaml), the public Gateway, and the Hello World manifests. ExternalDNS publishes the hostname from the HTTPS route. [Istio secure gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/secure-ingress/)
 
 To roll back the HTTPS listener, remove the redirect route and review a Terraform plan with only the `http` NodePort mapping. Setting the map back to `{}` removes the NLB and its ingress rules while retaining the VCN, subnets, Bastion, and VM. For a full teardown, review a separate `terraform plan -destroy -out=destroy.tfplan`, including the VM and its boot volume, before applying it. Keep the plan and state private.
 
@@ -199,7 +199,7 @@ The private ingress uses `10.70.20.10` in the private OCI subnet. The NLB forwar
 2. Once the [shared wildcard certificate](#shared-wildcard-tls) reports `Ready`, apply [the private Gateway ConfigMap](kubernetes/manifests/istio-system/private-gateway-ConfigMap.yaml), [the private Gateway](kubernetes/manifests/istio-system/private-Gateway.yaml), and the [Hello Private manifests](kubernetes/manifests/hello-private/). Wait for the Gateway to report `Programmed`.
 3. Copy the versioned [IPv4 forwarding config](setup/tailscale/99-k3s-lab-subnet-router.conf) to `/etc/sysctl.d/` on `k3s-lab-01` and load it with `sudo sysctl -p /etc/sysctl.d/99-k3s-lab-subnet-router.conf`. Advertise `10.70.20.10/32` with `sudo tailscale set --advertise-routes=10.70.20.10/32`. If the router has existing route advertisements, include them in the comma-separated value because this flag replaces the route list.
 4. Approve the `/32` for `k3s-lab-01` in the Tailscale admin console. Grant the intended clients access to TCP 80 and 443 on the VIP. Clients accept subnet routes to reach the private hostname.
-5. When [ExternalDNS](kubernetes/helm/#externaldns) reconciles the HTTPS route, Cloudflare publishes `hello-private.javazap.dev` as a DNS-only `A` record for `10.70.20.10`. The route's `k3s-lab-dns: public` label opts into public DNS publication. The `private` Gateway and its private VIP control the traffic path. [Cloudflare DNS-only records](https://developers.cloudflare.com/dns/proxy-status/) · [Tailscale DNS rebinding protection](https://tailscale.com/docs/reference/faq/dns-rebinding)
+5. When [ExternalDNS](kubernetes/#externaldns) reconciles the HTTPS route, Cloudflare publishes `hello-private.javazap.dev` as a DNS-only `A` record for `10.70.20.10`. The route's `k3s-lab-dns: public` label opts into public DNS publication. The `private` Gateway and its private VIP control the traffic path. [Cloudflare DNS-only records](https://developers.cloudflare.com/dns/proxy-status/) · [Tailscale DNS rebinding protection](https://tailscale.com/docs/reference/faq/dns-rebinding)
 
 For rollback, remove the private route and Gateway manifests, withdraw the private `/32` from the subnet router, and review a Terraform plan with `enable_private_ingress = false`. Remove stale `A` and ownership `TXT` records in Cloudflare because ExternalDNS uses the `upsert-only` policy.
 

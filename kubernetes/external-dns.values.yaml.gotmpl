@@ -13,6 +13,9 @@ txtOwnerId: k3s-lab-01
 txtPrefix: external-dns-
 triggerLoopOnEvent: true
 
+extraArgs:
+  zone-id-filter: {{ requiredEnv "CLOUDFLARE_ZONE_ID" | quote }}
+
 env:
   - name: CF_API_TOKEN
     valueFrom:

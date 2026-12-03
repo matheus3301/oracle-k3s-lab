@@ -1,22 +1,21 @@
 # Bitwarden Secrets Manager bootstrap
 
-Run these commands from the repository root. The Kubernetes context is `k3s-lab-01`. Install [cert-manager](../../kubernetes/helm/#cert-manager) first.
+Run these commands from the repository root with access to the `k3s-lab-01` Kubernetes context. Install the CLI tools listed in the [Helmfile guide](../../kubernetes/#helm-releases).
 
 ## Install the operator and SDK server
 
 ```sh
 kube() { kubectl --context k3s-lab-01 "$@"; }
 
+helmfile -f kubernetes/helmfile.yaml --selector name=cert-manager apply
+
 manifests=kubernetes/manifests
-kube apply -f "$manifests/external-secrets/external-secrets-Namespace.yaml"
+kube apply -f "$manifests/external-secrets/external-secrets-Namespace.yaml" \
+  -f "$manifests/external-dns/external-dns-Namespace.yaml"
 kube apply -f "$manifests/external-secrets/"
 kube -n external-secrets wait --for=condition=Ready certificate --all --timeout=120s
-kube apply -f "$manifests/external-dns/external-dns-Namespace.yaml"
 
-helm --kube-context k3s-lab-01 upgrade --install external-secrets \
-  oci://ghcr.io/external-secrets/charts/external-secrets --version 2.15.0 \
-  --namespace external-secrets --values kubernetes/helm/external-secrets/values.yaml \
-  --wait --timeout 5m
+helmfile -f kubernetes/helmfile.yaml --selector name=external-secrets apply
 ```
 
 The SDK server uses a `ClusterIP` service and a certificate issued by the lab's internal CA. The SDK loads its serving certificate at startup. After cert-manager renews the certificate, run `kube -n external-secrets rollout restart deployment/bitwarden-sdk-server` and wait for its rollout before the previous certificate expires. [Bitwarden provider](https://external-secrets.io/latest/provider/bitwarden-secrets-manager/)
@@ -52,7 +51,7 @@ kube wait --for=condition=Ready clustersecretstore/bitwarden --timeout=120s
 
 ## Sync the Cloudflare tokens
 
-Create one item per token in the `oracle-k3s-lab` project. Use the exact Bitwarden item names below. Grant each Cloudflare account API token `DNS Write` and `Zone Read` for the `javazap.dev` zone. Set `--zone-id-filter` to that zone's ID when deploying ExternalDNS with the scoped token. [Cloudflare account tokens](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) · [ExternalDNS Cloudflare credentials](https://kubernetes-sigs.github.io/external-dns/latest/docs/tutorials/cloudflare/#creating-cloudflare-credentials)
+Create one item per token in the `oracle-k3s-lab` project. Use the exact Bitwarden item names below. Grant each Cloudflare account API token `DNS Write` and `Zone Read` for the `javazap.dev` zone. Export `CLOUDFLARE_ZONE_ID` with that zone's ID before running Helmfile for ExternalDNS. [Cloudflare account tokens](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) · [ExternalDNS Cloudflare credentials](https://kubernetes-sigs.github.io/external-dns/latest/docs/tutorials/cloudflare/#creating-cloudflare-credentials)
 
 | Bitwarden item | Kubernetes namespace | Target Secret | Secret key |
 | --- | --- | --- | --- |
