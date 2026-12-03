@@ -32,6 +32,8 @@ export TF_VAR_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"
 
 In the local `terraform.tfvars` file, enter the tenancy OCID and the workstation's current public IPv4 address with a `/32` suffix. A preconfigured OCI API key profile also works by setting `oci_auth = "APIKey"` and `oci_profile` to that profile. Keep OCI credentials, SSH private keys, and Tailscale credentials outside Terraform. [OCI provider authentication](https://docs.oracle.com/en-us/iaas/Content/dev/terraform/configuring.htm)
 
+To register an administrative API signing key with Terraform, set `admin_api_signing_key` in the local variables file with the existing administrator's `user_ocid` and the `public_key_path` to its RSA public PEM. Bootstrap the registration with an authenticated administrator session. After the key is registered, configure the local `K3S_LAB_ADMIN` profile with its private key and select that profile for `APIKey` authentication. Terraform tracks the public registration and protects it from accidental removal. The private key belongs in the local OCI directory. [OCI API signing keys](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/apisigningkey.htm)
+
 ```sh
 terraform init
 terraform fmt -check -recursive

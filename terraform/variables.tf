@@ -1,3 +1,23 @@
+variable "admin_api_signing_key" {
+  description = "Optional API signing public key for an existing tenancy administrator."
+  type = object({
+    user_ocid       = string
+    public_key_path = string
+  })
+  default = null
+
+  validation {
+    condition = var.admin_api_signing_key == null ? true : (
+      startswith(var.admin_api_signing_key.user_ocid, "ocid1.user.") &&
+      can(regex(
+        "^-----BEGIN PUBLIC KEY-----\\n[A-Za-z0-9+/=\\r\\n]+\\n-----END PUBLIC KEY-----$",
+        trimspace(file(pathexpand(var.admin_api_signing_key.public_key_path))),
+      ))
+    )
+    error_message = "Provide the administrator's OCI user OCID and a public PEM key path."
+  }
+}
+
 variable "bastion_client_cidr" {
   description = "Public IPv4 address of the administrator's workstation, as a /32."
   type        = string
