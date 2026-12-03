@@ -13,6 +13,8 @@ repositories:
     url: https://victoriametrics.github.io/helm-charts/
   - name: grafana-community
     url: https://grafana-community.github.io/helm-charts
+  - name: prometheus-community
+    url: https://prometheus-community.github.io/helm-charts
   - name: project-zot
     url: ghcr.io/project-zot/helm-charts
     oci: true
@@ -109,6 +111,42 @@ releases:
       - monitoring/victoria-metrics
     values:
       - grafana.values.yaml
+
+  - name: kube-state-metrics
+    namespace: monitoring
+    chart: prometheus-community/kube-state-metrics
+    version: 9.1.1
+    values:
+      - fullnameOverride: kube-state-metrics
+        service:
+          annotations:
+            prometheus.io/scrape: "true"
+            prometheus.io/port: "8080"
+        resources:
+          requests:
+            cpu: 30m
+            memory: 96Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+
+  - name: node-exporter
+    namespace: monitoring
+    chart: prometheus-community/prometheus-node-exporter
+    version: 6.0.0
+    values:
+      - fullnameOverride: node-exporter
+        service:
+          annotations:
+            prometheus.io/scrape: "true"
+            prometheus.io/port: "9100"
+        resources:
+          requests:
+            cpu: 30m
+            memory: 48Mi
+          limits:
+            cpu: 150m
+            memory: 96Mi
 
   - name: zot
     namespace: registry

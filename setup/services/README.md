@@ -1,6 +1,6 @@
 # Metrics and registry
 
-VictoriaMetrics Single scrapes the API server, kubelet cAdvisor metrics, and Istio pods every 30 seconds and retains data for two days. Grafana provisions the `K3s Lab Overview` dashboard and a Prometheus-compatible data source backed by VictoriaMetrics. Grafana and Zot use the private Istio Gateway and DNS-only records. Connect to Tailscale and accept the private VIP subnet route to open either URL.
+VictoriaMetrics Single scrapes the API server, kubelet cAdvisor metrics, and advertised Pod and Service endpoints every 30 seconds and retains data for two days. Grafana provisions the `K3s Lab Overview` dashboard and a Prometheus-compatible data source backed by VictoriaMetrics. Grafana and Zot use the private Istio Gateway and DNS-only records. Connect to Tailscale and accept the private VIP subnet route to open either URL.
 
 | Service | Access | PVC request |
 | --- | --- | --- |
@@ -18,20 +18,41 @@ Run from the repository root. The credential bootstrap uses Python 3 and Apache 
 kube() { kubectl --context k3s-lab-01 "$@"; }
 
 kube apply -f kubernetes/manifests/monitoring/monitoring-Namespace.yaml \
-  -f kubernetes/manifests/registry/registry-Namespace.yaml \
-  -f kubernetes/manifests/monitoring/grafana-overview-ConfigMap.yaml
+  -f kubernetes/manifests/registry/registry-Namespace.yaml
+kube apply --server-side -f kubernetes/manifests/monitoring/grafana-overview-ConfigMap.yaml \
+  -f kubernetes/manifests/monitoring/grafana-kubernetes-ConfigMap.yaml \
+  -f kubernetes/manifests/monitoring/grafana-istio-ConfigMap.yaml
 python3 setup/services/bootstrap-secrets.py
 ```
 
 ## Deploy services and routes
 
-Apply the three releases to a bootstrapped lab. Apply their routes once the private Istio Gateway, wildcard certificate, and ExternalDNS are ready.
+Apply the metrics, exporter, Grafana, and Zot releases to a bootstrapped lab. Apply the routes once the private Istio Gateway, wildcard certificate, and ExternalDNS are ready.
 
 ```sh
-helmfile -f kubernetes/helmfile.yaml -l name=victoria-metrics -l name=grafana -l name=zot apply
+helmfile -f kubernetes/helmfile.yaml -l name=victoria-metrics -l name=grafana \
+  -l name=kube-state-metrics -l name=node-exporter -l name=zot apply
 kube apply -f kubernetes/manifests/monitoring/grafana-https-HTTPRoute.yaml \
   -f kubernetes/manifests/registry/zot-https-HTTPRoute.yaml
 ```
+
+## Advertise metrics
+
+Put `prometheus.io/scrape: "true"` on a Service's metadata or the Pod template's metadata. The same key also works as a label. Set the optional annotations below when the workload uses a different path, scheme, or port name. For Services, `prometheus.io/port` refers to the numeric endpoint `targetPort`. VictoriaMetrics discovers each ready Service endpoint through EndpointSlices. Annotate either the Pod or its Service for the same endpoint to avoid duplicate collection.
+
+```yaml
+annotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9090"
+  prometheus.io/path: /metrics
+  prometheus.io/scheme: http
+```
+
+The defaults are `http` and `/metrics`. If the port annotation is omitted, name the metrics port `metrics`, `http-metrics`, or `prometheus`. The VictoriaMetrics `/targets` endpoint shows the discovered targets and their scrape status. VictoriaMetrics Single uses Kubernetes service discovery directly. Scrape resources such as `VMServiceScrape` are part of the VictoriaMetrics Operator workflow. [VictoriaMetrics discovery](https://docs.victoriametrics.com/victoriametrics/sd_configs/#kubernetes_sd_configs) · [VMServiceScrape](https://docs.victoriametrics.com/operator/resources/vmservicescrape/)
+
+## Dashboard sources
+
+Grafana mounts the ConfigMaps from `kubernetes/manifests/monitoring/` and lists the new dashboards in the Kubernetes and Istio folders. The Kubernetes dashboards cover cluster, namespaces, nodes, pods, API server, and CoreDNS. They are built from the community Kubernetes Views project at commit `a68e573596d8694c77325e25c1eb32c83a6d588e`. The seven Istio dashboards come from the Istio `1.32.1` sample bundle. The Wasm dashboard populates when workloads report Wasm extension metrics. The ConfigMaps select the VictoriaMetrics datasource, set lab defaults, and add stable UIDs where the source omits them. [Kubernetes dashboard source](https://github.com/dotdc/grafana-dashboards-kubernetes/tree/a68e573596d8694c77325e25c1eb32c83a6d588e) · [Istio dashboard source](https://github.com/istio/istio/blob/1.32.1/samples/addons/grafana.yaml) · [Dashboard license](dashboard-LICENSE.txt)
 
 ## Browse, publish, and pull images
 
@@ -70,5 +91,7 @@ kube -n registry get secret zot-pull -o json |
 | Grafana | `100m` / `400m` | `320Mi` / `512Mi` |
 | Grafana volume permissions init | `10m` / `100m` | `16Mi` / `64Mi` |
 | Zot | `50m` / `500m` | `128Mi` / `512Mi` |
+| kube-state-metrics | `30m` / `200m` | `96Mi` / `256Mi` |
+| node-exporter | `30m` / `150m` | `48Mi` / `96Mi` |
 
 Review CPU and memory requests and limits for every deployed container, including init containers, in `helmfile template` before applying. Check actual CPU and memory with `kubectl top pods --containers` after startup and under representative load.

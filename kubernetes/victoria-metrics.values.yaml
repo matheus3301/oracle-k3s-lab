@@ -1,6 +1,8 @@
 server:
   fullnameOverride: victoria-metrics
   retentionPeriod: 2d
+  extraArgs:
+    promscrape.configCheckInterval: 15s
   persistentVolume:
     storageClassName: local-path
     size: 5Gi
@@ -17,18 +19,20 @@ server:
       global:
         scrape_interval: 30s
         scrape_timeout: 10s
+        external_labels:
+          cluster: k3s-lab-01
       scrape_configs:
         - job_name: victoria-metrics
           static_configs:
             - targets: [localhost:8428]
-        - job_name: kubernetes-apiserver
+        - job_name: apiserver
           scheme: https
           bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
           tls_config:
             ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
           static_configs:
             - targets: [kubernetes.default.svc:443]
-        - job_name: kubelet-cadvisor
+        - job_name: kubelet
           scheme: https
           metrics_path: /metrics/cadvisor
           bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
@@ -36,25 +40,93 @@ server:
             ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
           kubernetes_sd_configs:
             - role: node
+          relabel_configs:
+            - source_labels: [__meta_kubernetes_node_name]
+              target_label: node
           metric_relabel_configs:
             - source_labels: [__name__]
-              regex: container_cpu_usage_seconds_total|container_memory_working_set_bytes
+              regex: container_(cpu_usage_seconds_total|cpu_cfs_.*|memory_.*|network_.*|fs_.*|oom_events_total)|machine_(cpu_cores|memory_bytes)
               action: keep
-        - job_name: istio
+        - job_name: kubernetes-pods
           kubernetes_sd_configs:
             - role: pod
-              namespaces:
-                names: [istio-system]
           relabel_configs:
-            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
-              regex: 'true'
+            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape, __meta_kubernetes_pod_label_prometheus_io_scrape]
+              regex: true;.*|.*;true
               action: keep
-            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port, __meta_kubernetes_pod_container_port_number]
+            - source_labels: [__meta_kubernetes_pod_phase, __meta_kubernetes_pod_container_init]
+              regex: Running;false
+              action: keep
+            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port]
+              regex: ([0-9]+)
+              target_label: __tmp_metrics_port
+            - if: '{__tmp_metrics_port="",__meta_kubernetes_pod_container_port_name=~"metrics|http-metrics|prometheus"}'
+              source_labels: [__meta_kubernetes_pod_container_port_number]
+              target_label: __tmp_metrics_port
+            - source_labels: [__tmp_metrics_port]
+              regex: '[0-9]+'
+              action: keep
+            - if: '{__meta_kubernetes_pod_container_port_number!=""}'
+              source_labels: [__tmp_metrics_port, __meta_kubernetes_pod_container_port_number]
               action: keep_if_equal
+            - if: '{__meta_kubernetes_pod_container_port_number=""}'
+              source_labels: [__address__, __tmp_metrics_port]
+              regex: (.+);([0-9]+)
+              target_label: __address__
+              replacement: $1:$2
             - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
               regex: (.+)
               target_label: __metrics_path__
+            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scheme]
+              regex: (https?)
+              target_label: __scheme__
+            - source_labels: [__meta_kubernetes_namespace]
+              target_label: namespace
             - source_labels: [__meta_kubernetes_pod_name]
               target_label: pod
+            - source_labels: [__meta_kubernetes_pod_label_app]
+              regex: (.+)
+              target_label: app
+            - source_labels: [__meta_kubernetes_namespace]
+              regex: istio-system
+              target_label: job
+              replacement: istio
             - source_labels: [__meta_kubernetes_pod_label_gateway_networking_k8s_io_gateway_name]
               target_label: gateway
+        - job_name: kubernetes-services
+          # Preserve the object labels emitted by kube-state-metrics.
+          honor_labels: true
+          kubernetes_sd_configs:
+            - role: endpointslice
+          relabel_configs:
+            - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_scrape, __meta_kubernetes_service_label_prometheus_io_scrape]
+              regex: true;.*|.*;true
+              action: keep
+            - source_labels: [__meta_kubernetes_endpointslice_endpoint_conditions_ready, __meta_kubernetes_endpointslice_port_protocol]
+              regex: true;TCP
+              action: keep
+            - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_port]
+              regex: ([0-9]+)
+              target_label: __tmp_metrics_port
+            - if: '{__tmp_metrics_port="",__meta_kubernetes_endpointslice_port_name=~"metrics|http-metrics|prometheus"}'
+              source_labels: [__meta_kubernetes_endpointslice_port]
+              target_label: __tmp_metrics_port
+            - source_labels: [__tmp_metrics_port]
+              regex: '[0-9]+'
+              action: keep
+            - source_labels: [__tmp_metrics_port, __meta_kubernetes_endpointslice_port]
+              action: keep_if_equal
+            - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_path]
+              regex: (.+)
+              target_label: __metrics_path__
+            - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_scheme]
+              regex: (https?)
+              target_label: __scheme__
+            - source_labels: [__meta_kubernetes_namespace]
+              target_label: namespace
+            - source_labels: [__meta_kubernetes_pod_name]
+              target_label: pod
+            - source_labels: [__meta_kubernetes_service_name]
+              target_label: service
+            - source_labels: [__meta_kubernetes_service_name]
+              target_label: job
