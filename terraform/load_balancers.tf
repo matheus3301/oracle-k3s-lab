@@ -62,7 +62,7 @@ resource "oci_network_load_balancer_network_load_balancer" "private_ingress" {
         toset(values(var.ingress_node_ports)),
         toset([for listener in local.private_listeners : listener.node_port]),
       )) == 0
-      error_message = "Reserve NodePorts 31053, 31080, and 31443 when private ingress is enabled."
+      error_message = "Reserve NodePorts 31080 and 31443 when private ingress is enabled."
     }
   }
 }

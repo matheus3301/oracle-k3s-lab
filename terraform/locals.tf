@@ -13,13 +13,7 @@ locals {
   private_listeners = var.enable_private_ingress ? {
     http  = { port = 80, node_port = 31080, protocol = "TCP" }
     https = { port = 443, node_port = 31443, protocol = "TCP" }
-    dns   = { port = 53, node_port = 31053, protocol = "TCP_AND_UDP" }
   } : {}
-
-  private_port_rules = merge(
-    { for name, listener in local.private_listeners : name => merge(listener, { ip_protocol = "6" }) },
-    { for name, listener in local.private_listeners : "${name}-udp" => merge(listener, { ip_protocol = "17" }) if listener.protocol == "TCP_AND_UDP" },
-  )
 
   ubuntu_image_ocid = var.ubuntu_image_ocid != null ? var.ubuntu_image_ocid : try(data.oci_core_images.ubuntu[0].images[0].id, null)
 

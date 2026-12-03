@@ -116,13 +116,9 @@ run "private_istio_ingress" {
       oci_network_load_balancer_backend.private_ingress["http"].port == 31080 &&
       oci_network_load_balancer_listener.private_ingress["https"].port == 443 &&
       oci_network_load_balancer_backend.private_ingress["https"].port == 31443 &&
-      oci_network_load_balancer_listener.private_ingress["dns"].port == 53 &&
-      oci_network_load_balancer_listener.private_ingress["dns"].protocol == "TCP_AND_UDP" &&
-      oci_network_load_balancer_backend.private_ingress["dns"].port == 31053 &&
+      length(oci_network_load_balancer_listener.private_ingress) == 2 &&
       oci_core_network_security_group_security_rule.private_listener["https"].source_type == "NETWORK_SECURITY_GROUP" &&
-      oci_core_network_security_group_security_rule.private_listener["dns-udp"].protocol == "17" &&
-      oci_core_network_security_group_security_rule.from_private_ingress["dns-udp"].source_type == "NETWORK_SECURITY_GROUP" &&
-      oci_core_network_security_group_security_rule.from_private_ingress["dns-udp"].protocol == "17"
+      oci_core_network_security_group_security_rule.from_private_ingress["https"].source_type == "NETWORK_SECURITY_GROUP"
     )
     error_message = "Private ingress must keep a separate private VIP and NAT backend with security-group scoped traffic."
   }

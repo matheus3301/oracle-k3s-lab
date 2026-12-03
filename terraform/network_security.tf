@@ -127,98 +127,59 @@ resource "oci_core_network_security_group" "private_ingress" {
 
 resource "oci_core_network_security_group_security_rule" "private_listener" {
   #checkov:skip=CKV_OCI_21:Stateful HTTP tracks replies to the instance security group.
-  for_each = local.private_port_rules
+  for_each = local.private_listeners
 
   network_security_group_id = oci_core_network_security_group.private_ingress[0].id
   description               = format("Accept %s from the lab subnet router.", upper(each.key))
   direction                 = "INGRESS"
-  protocol                  = each.value.ip_protocol
+  protocol                  = "6"
   source                    = oci_core_network_security_group.instance.id
   source_type               = "NETWORK_SECURITY_GROUP"
   stateless                 = false
 
-  dynamic "tcp_options" {
-    for_each = each.value.ip_protocol == "6" ? [each.value.port] : []
-    content {
-      destination_port_range {
-        min = tcp_options.value
-        max = tcp_options.value
-      }
-    }
-  }
-
-  dynamic "udp_options" {
-    for_each = each.value.ip_protocol == "17" ? [each.value.port] : []
-    content {
-      destination_port_range {
-        min = udp_options.value
-        max = udp_options.value
-      }
+  tcp_options {
+    destination_port_range {
+      min = each.value.port
+      max = each.value.port
     }
   }
 }
 
 resource "oci_core_network_security_group_security_rule" "private_to_backend" {
-  for_each = local.private_port_rules
+  for_each = local.private_listeners
 
   network_security_group_id = oci_core_network_security_group.private_ingress[0].id
   description               = each.key == "http" ? "Forward HTTP to the private Istio gateway NodePort." : format("Forward %s to its private NodePort.", upper(each.key))
   direction                 = "EGRESS"
-  protocol                  = each.value.ip_protocol
+  protocol                  = "6"
   destination               = oci_core_network_security_group.instance.id
   destination_type          = "NETWORK_SECURITY_GROUP"
   stateless                 = false
 
-  dynamic "tcp_options" {
-    for_each = each.value.ip_protocol == "6" ? [each.value.node_port] : []
-    content {
-      destination_port_range {
-        min = tcp_options.value
-        max = tcp_options.value
-      }
-    }
-  }
-
-  dynamic "udp_options" {
-    for_each = each.value.ip_protocol == "17" ? [each.value.node_port] : []
-    content {
-      destination_port_range {
-        min = udp_options.value
-        max = udp_options.value
-      }
+  tcp_options {
+    destination_port_range {
+      min = each.value.node_port
+      max = each.value.node_port
     }
   }
 }
 
 resource "oci_core_network_security_group_security_rule" "from_private_ingress" {
   #checkov:skip=CKV_OCI_21:Stateful backend traffic tracks replies to the private load balancer.
-  for_each = local.private_port_rules
+  for_each = local.private_listeners
 
   network_security_group_id = oci_core_network_security_group.instance.id
   description               = each.key == "http" ? "Accept the private Istio gateway NodePort from the private NLB." : format("Accept the private %s NodePort from the private NLB.", upper(each.key))
   direction                 = "INGRESS"
-  protocol                  = each.value.ip_protocol
+  protocol                  = "6"
   source                    = oci_core_network_security_group.private_ingress[0].id
   source_type               = "NETWORK_SECURITY_GROUP"
   stateless                 = false
 
-  dynamic "tcp_options" {
-    for_each = each.value.ip_protocol == "6" ? [each.value.node_port] : []
-    content {
-      destination_port_range {
-        min = tcp_options.value
-        max = tcp_options.value
-      }
-    }
-  }
-
-  dynamic "udp_options" {
-    for_each = each.value.ip_protocol == "17" ? [each.value.node_port] : []
-    content {
-      destination_port_range {
-        min = udp_options.value
-        max = udp_options.value
-      }
+  tcp_options {
+    destination_port_range {
+      min = each.value.node_port
+      max = each.value.node_port
     }
   }
 }

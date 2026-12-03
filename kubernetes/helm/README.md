@@ -45,7 +45,7 @@ The `external-secrets` release pins chart `2.15.0` and installs its Bitwarden SD
 
 ## ExternalDNS
 
-The lab uses chart `1.24.0` with ExternalDNS `0.24.0`. It reads `HTTPRoute` objects labeled `k3s-lab-dns: public` and publishes records under `javazap.dev`. A TXT registry records ownership, and the `upsert-only` policy retains records when routes are removed. The public Gateway's `external-dns.kubernetes.io/target` annotation supplies the OCI NLB address. [Gateway API sources](https://kubernetes-sigs.github.io/external-dns/latest/docs/sources/gateway-api/) · [Cloudflare provider](https://kubernetes-sigs.github.io/external-dns/latest/docs/tutorials/cloudflare/)
+The lab uses chart `1.24.0` with ExternalDNS `0.24.0`. It reads `HTTPRoute` objects labeled `k3s-lab-dns: public` and publishes DNS records under `javazap.dev`. A TXT registry records ownership, and the `upsert-only` policy retains records when routes are removed. Each Gateway's `external-dns.kubernetes.io/target` annotation supplies its OCI NLB address, including the private VIP for the DNS-only Hello Private record. [Gateway API sources](https://kubernetes-sigs.github.io/external-dns/latest/docs/sources/gateway-api/) · [Cloudflare provider](https://kubernetes-sigs.github.io/external-dns/latest/docs/tutorials/cloudflare/)
 
 Sync the `cloudflare-dns-token` Secret using the [Bitwarden runbook](../../setup/external-secrets/) and set `CLOUDFLARE_ZONE_ID` to the `javazap.dev` zone ID from the Cloudflare dashboard. Then install the pinned chart.
 
