@@ -52,7 +52,7 @@ kube wait --for=condition=Ready clustersecretstore/bitwarden --timeout=120s
 
 ## Sync the Cloudflare tokens
 
-Create one item per token in the `oracle-k3s-lab` project. Use the exact Bitwarden item names below and scope both Cloudflare API tokens to `javazap.dev`.
+Create one item per token in the `oracle-k3s-lab` project. Use the exact Bitwarden item names below. Grant each Cloudflare account API token `DNS Write` and `Zone Read` for the `javazap.dev` zone. Set `--zone-id-filter` to that zone's ID when deploying ExternalDNS with the scoped token. [Cloudflare account tokens](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) · [ExternalDNS Cloudflare credentials](https://kubernetes-sigs.github.io/external-dns/latest/docs/tutorials/cloudflare/#creating-cloudflare-credentials)
 
 | Bitwarden item | Kubernetes namespace | Target Secret | Secret key |
 | --- | --- | --- | --- |
