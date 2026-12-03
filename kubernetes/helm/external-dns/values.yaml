@@ -1,0 +1,21 @@
+provider:
+  name: cloudflare
+
+sources:
+  - gateway-httproute
+
+domainFilters:
+  - javazap.dev
+labelFilter: k3s-lab-dns=public
+policy: upsert-only
+registry: txt
+txtOwnerId: k3s-lab-01
+txtPrefix: external-dns-
+triggerLoopOnEvent: true
+
+env:
+  - name: CF_API_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: cloudflare-dns-token
+        key: api-token

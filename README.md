@@ -96,14 +96,19 @@ To set up another workstation, copy the admin kubeconfig from `/etc/rancher/k3s/
 
 ## Add public Istio ingress
 
-The public smoke test uses an Istio-managed gateway and serves the [Hello World application](kubernetes/manifests/hello-world/) at `/`. Apply the [gateway ConfigMap](kubernetes/manifests/istio-system/public-gateway-ConfigMap.yaml) and [Gateway](kubernetes/manifests/istio-system/public-Gateway.yaml) in `istio-system`, then apply the application namespace and its manifests. The gateway accepts routes from namespaces labeled `k3s-lab-ingress: public`.
+The public smoke test serves the [Hello World application](kubernetes/manifests/hello-world/) at `https://hello.javazap.dev/`. Istio terminates TLS and redirects HTTP requests for that hostname to HTTPS. The gateway accepts routes from namespaces labeled `k3s-lab-ingress: public`.
 
-Set `ingress_node_ports` in the local variables file. The test gateway's HTTP NodePort is `30080`.
+Set `ingress_node_ports` in the local Terraform variables file.
 
 ```hcl
 ingress_node_ports = {
-  http = 30080
+  http  = 30080
+  https = 30443
 }
 ```
 
-Terraform creates one public NLB with a TCP port 80 listener, a TCP health check, and a backend pointing to the VM's private IP. After applying the plan and waiting for the backend to become healthy, use `terraform output -raw network_load_balancer_public_ip` to get the public address. For a future HTTPS lab, configure TLS on the Istio Gateway and set the `https` key to its NodePort. Setting the map back to `{}` removes the NLB and its ingress rules while retaining the VCN, subnets, Bastion, and VM. Review that plan before applying. For a full teardown, review a separate `terraform plan -destroy -out=destroy.tfplan`, including the VM and its boot volume, before applying it. Keep the plan and state private. [OCI NLB backends](https://docs.oracle.com/en-us/iaas/Content/NetworkLoadBalancer/BackendServers/backend-server-management.htm) · [Istio ingress gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/ingress-control/)
+Terraform configures one public NLB with TCP listeners on ports 80 and 443 and a TCP health check per backend. Run `terraform output -raw network_load_balancer_public_ip` in `terraform/` and match the result to the target annotation in the [public Gateway](kubernetes/manifests/istio-system/public-Gateway.yaml). Update that annotation if the NLB's public IP changes. [OCI NLB backends](https://docs.oracle.com/en-us/iaas/Content/NetworkLoadBalancer/BackendServers/backend-server-management.htm)
+
+Sync the Cloudflare Secrets and install [ExternalDNS](kubernetes/helm/#externaldns). Apply the [Let's Encrypt issuer](kubernetes/manifests/cert-manager/letsencrypt-javazap-ClusterIssuer.yaml) and [Certificate](kubernetes/manifests/istio-system/hello-javazap-dev-Certificate.yaml). Once the certificate is ready, apply the [gateway ConfigMap](kubernetes/manifests/istio-system/public-gateway-ConfigMap.yaml), the public Gateway, and the Hello World manifests. ExternalDNS publishes the hostname from the HTTPS route. [cert-manager Cloudflare DNS-01](https://cert-manager.io/docs/configuration/acme/dns01/cloudflare/) · [Istio secure gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/secure-ingress/)
+
+To roll back the HTTPS listener, remove the redirect route and review a Terraform plan with only the `http` NodePort mapping. Setting the map back to `{}` removes the NLB and its ingress rules while retaining the VCN, subnets, Bastion, and VM. For a full teardown, review a separate `terraform plan -destroy -out=destroy.tfplan`, including the VM and its boot volume, before applying it. Keep the plan and state private.

@@ -1,0 +1,18 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: hello-world-redirect
+  namespace: hello-world
+spec:
+  parentRefs:
+    - name: public
+      namespace: istio-system
+      sectionName: http
+  hostnames:
+    - hello.javazap.dev
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

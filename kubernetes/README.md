@@ -1,6 +1,6 @@
 # Kubernetes
 
-Place each namespaced manifest in `manifests/<namespace>/` using its `metadata.namespace`. Store a `Namespace` manifest in the directory for the namespace it creates. Keep one resource per file.
+Place each namespaced manifest in `manifests/<namespace>/` using its `metadata.namespace`. Store a `Namespace` manifest in the directory for the namespace it creates. Store a `ClusterIssuer` in the directory for the cert-manager namespace that holds its account and solver Secrets. Keep one resource per file.
 
 Name each file `<metadata.name>-<kind>.yaml`. Copy the `kind` field exactly, including its capitalization. Examples include `Deployment`, `ConfigMap`, and `PersistentVolumeClaim`.
 

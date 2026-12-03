@@ -42,3 +42,20 @@ helm --kube-context k3s-lab-01 upgrade --install cert-manager oci://quay.io/jets
 ## External Secrets Operator
 
 The `external-secrets` release pins chart `2.15.0` and installs its Bitwarden SDK Server dependency. Install cert-manager first, then follow the [Bitwarden bootstrap runbook](../../setup/external-secrets/).
+
+## ExternalDNS
+
+The lab uses chart `1.24.0` with ExternalDNS `0.24.0`. It reads `HTTPRoute` objects labeled `k3s-lab-dns: public` and publishes records under `javazap.dev`. A TXT registry records ownership, and the `upsert-only` policy retains records when routes are removed. The public Gateway's `external-dns.kubernetes.io/target` annotation supplies the OCI NLB address. [Gateway API sources](https://kubernetes-sigs.github.io/external-dns/latest/docs/sources/gateway-api/) · [Cloudflare provider](https://kubernetes-sigs.github.io/external-dns/latest/docs/tutorials/cloudflare/)
+
+Sync the `cloudflare-dns-token` Secret using the [Bitwarden runbook](../../setup/external-secrets/) and set `CLOUDFLARE_ZONE_ID` to the `javazap.dev` zone ID from the Cloudflare dashboard. Then install the pinned chart.
+
+```sh
+: "${CLOUDFLARE_ZONE_ID:?Set the javazap.dev Cloudflare zone ID}"
+chart_dir=$(mktemp -d)
+chart="$chart_dir/external-dns-1.24.0.tgz"
+curl -fsSL -o "$chart" https://github.com/kubernetes-sigs/external-dns/releases/download/external-dns-helm-chart-1.24.0/external-dns-1.24.0.tgz
+
+helm --kube-context k3s-lab-01 upgrade --install external-dns "$chart" \
+  --namespace external-dns --values kubernetes/helm/external-dns/values.yaml \
+  --set-string "extraArgs.zone-id-filter=$CLOUDFLARE_ZONE_ID" --wait --timeout 4m
+```
