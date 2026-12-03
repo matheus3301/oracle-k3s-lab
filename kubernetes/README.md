@@ -9,8 +9,8 @@ kubernetes/
   helmfile.yaml
   external-dns.values.yaml.gotmpl
   manifests/
-    hello-world/
-      hello-world-Deployment.yaml
+    hello-public/
+      hello-public-Deployment.yaml
     istio-system/
       istio-system-Namespace.yaml
 ```

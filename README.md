@@ -71,9 +71,9 @@ flowchart LR
         HelloPrivate["hello-private namespace<br/>Nginx"]
     end
 
-    Browser -. "hello.javazap.dev" .-> DNS
+    Browser -. "hello-public.javazap.dev" .-> DNS
     Browser -->|HTTP or HTTPS| PublicNLB --> Public
-    Public -->|/hello-public| HelloPublic
+    Public -->|hello-public.javazap.dev| HelloPublic
     Tailnet -. "hello-private.javazap.dev" .-> DNS
     Tailnet -->|Tailnet tunnel| Router -->|10.70.20.10/32| PrivateNLB
     PrivateNLB -->|TCP 80 and 443| Private -->|hello-private.javazap.dev| HelloPrivate
@@ -174,7 +174,7 @@ To set up another workstation, copy the admin kubeconfig from `/etc/rancher/k3s/
 
 ## Add public Istio ingress
 
-The public smoke test serves the [Hello World application](kubernetes/manifests/hello-world/) at `https://hello.javazap.dev/`. Istio terminates TLS and redirects HTTP requests for that hostname to HTTPS. The gateway accepts routes from namespaces labeled `k3s-lab-ingress: public`.
+The public smoke test serves the [Hello Public application](kubernetes/manifests/hello-public/) at `https://hello-public.javazap.dev/`. Istio terminates TLS and redirects HTTP requests for that hostname to HTTPS. The gateway accepts routes from namespaces labeled `k3s-lab-ingress: public`.
 
 Set `ingress_node_ports` in the local Terraform variables file.
 
@@ -187,7 +187,7 @@ ingress_node_ports = {
 
 Terraform configures one public NLB with TCP listeners on ports 80 and 443 and a TCP health check per backend. Run `terraform output -raw network_load_balancer_public_ip` in `terraform/` and match the result to the target annotation in the [public Gateway](kubernetes/manifests/istio-system/public-Gateway.yaml). Update that annotation if the NLB's public IP changes. [OCI NLB backends](https://docs.oracle.com/en-us/iaas/Content/NetworkLoadBalancer/BackendServers/backend-server-management.htm)
 
-Sync the Cloudflare Secrets and install [ExternalDNS](kubernetes/#externaldns). Once the [shared wildcard certificate](#shared-wildcard-tls) is ready, apply the [gateway ConfigMap](kubernetes/manifests/istio-system/public-gateway-ConfigMap.yaml), the public Gateway, and the Hello World manifests. ExternalDNS publishes the hostname from the HTTPS route. [Istio secure gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/secure-ingress/)
+Sync the Cloudflare Secrets and install [ExternalDNS](kubernetes/#externaldns). Once the [shared wildcard certificate](#shared-wildcard-tls) is ready, apply the [gateway ConfigMap](kubernetes/manifests/istio-system/public-gateway-ConfigMap.yaml), the public Gateway, and the Hello Public manifests. ExternalDNS publishes the hostname from the HTTPS route. [Istio secure gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/secure-ingress/)
 
 To roll back the HTTPS listener, remove the redirect route and review a Terraform plan with only the `http` NodePort mapping. Setting the map back to `{}` removes the NLB and its ingress rules while retaining the VCN, subnets, Bastion, and VM. For a full teardown, review a separate `terraform plan -destroy -out=destroy.tfplan`, including the VM and its boot volume, before applying it. Keep the plan and state private.
 
@@ -215,9 +215,8 @@ The Nginx pages give each Gateway a distinct response to check.
 
 | Route | Expected heading | Kubernetes manifests |
 | --- | --- | --- |
-| [Public HTTPS](https://hello.javazap.dev/hello-public) | Hello Public | [`hello-public`](kubernetes/manifests/hello-public/) |
+| [Public HTTPS](https://hello-public.javazap.dev/) | Hello Public | [`hello-public`](kubernetes/manifests/hello-public/) |
 | [Private HTTPS over Tailscale](https://hello-private.javazap.dev/) | Hello Private | [`hello-private`](kubernetes/manifests/hello-private/) |
 | [Private IP diagnostic over Tailscale](http://10.70.20.10/hello-private) | Hello Private | [`hello-private`](kubernetes/manifests/hello-private/) |
-| [Original public HTTPS](https://hello.javazap.dev/) | Hello World | [`hello-world`](kubernetes/manifests/hello-world/) |
 
-Both new URLs return HTTP 200 on their own Gateway. `/hello-private` on the public Gateway and `/hello-public` on the private Gateway return HTTP 404. Connect to the tailnet and accept subnet routes before opening the private URL.
+Each hostname returns HTTP 200 on its Gateway and HTTP 404 when sent to the other Gateway. Connect to the tailnet and accept subnet routes before opening the private URL.
