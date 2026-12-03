@@ -38,3 +38,7 @@ helm --kube-context k3s-lab-01 upgrade --install cert-manager oci://quay.io/jets
   --version v1.21.3 --namespace cert-manager --create-namespace \
   --values kubernetes/helm/cert-manager/values.yaml --wait --timeout 5m
 ```
+
+## External Secrets Operator
+
+The `external-secrets` release pins chart `2.15.0` and installs its Bitwarden SDK Server dependency. Install cert-manager first, then follow the [Bitwarden bootstrap runbook](../../setup/external-secrets/).

@@ -1,0 +1,9 @@
+bitwarden-sdk-server:
+  enabled: true
+
+crds:
+  createPushSecret: false
+  createClusterPushSecret: false
+
+processPushSecret: false
+processClusterPushSecret: false
