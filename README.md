@@ -1,6 +1,6 @@
 # Oracle K3s Lab
 
-This repository holds a single-node K3s lab for Kubernetes administration practice. The Oracle Cloud infrastructure is in [terraform/](terraform/), and Kubernetes manifests are organized by namespace under [kubernetes/](kubernetes/).
+This repository holds a single-node K3s lab for Kubernetes administration practice. The Oracle Cloud infrastructure is in [terraform/](terraform/). The [kubernetes/](kubernetes/) directory holds manifests by namespace and Helm values by release.
 
 ## Architecture
 
@@ -96,7 +96,7 @@ To set up another workstation, copy the admin kubeconfig from `/etc/rancher/k3s/
 
 ## Add public Istio ingress
 
-The public smoke test uses an Istio-managed gateway and serves the [Hello World application](kubernetes/hello-world/) at `/`. Apply the [gateway ConfigMap](kubernetes/istio-system/public-gateway-ConfigMap.yaml) and [Gateway](kubernetes/istio-system/public-Gateway.yaml) in `istio-system`, then apply the application namespace and its manifests. The gateway accepts routes from namespaces labeled `k3s-lab-ingress: public`.
+The public smoke test uses an Istio-managed gateway and serves the [Hello World application](kubernetes/manifests/hello-world/) at `/`. Apply the [gateway ConfigMap](kubernetes/manifests/istio-system/public-gateway-ConfigMap.yaml) and [Gateway](kubernetes/manifests/istio-system/public-Gateway.yaml) in `istio-system`, then apply the application namespace and its manifests. The gateway accepts routes from namespaces labeled `k3s-lab-ingress: public`.
 
 Set `ingress_node_ports` in the local variables file. The test gateway's HTTP NodePort is `30080`.
 
