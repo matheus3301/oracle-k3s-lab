@@ -58,41 +58,44 @@ resource "oci_network_load_balancer_network_load_balancer" "private_ingress" {
 
   lifecycle {
     precondition {
-      condition     = !contains(values(var.ingress_node_ports), local.private_ingress_node_port)
-      error_message = "Reserve NodePort 31080 for the private Istio gateway when private ingress is enabled."
+      condition = length(setintersection(
+        toset(values(var.ingress_node_ports)),
+        toset([for listener in local.private_listeners : listener.node_port]),
+      )) == 0
+      error_message = "Reserve NodePorts 31053, 31080, and 31443 when private ingress is enabled."
     }
   }
 }
 
 resource "oci_network_load_balancer_backend_set" "private_ingress" {
-  count = var.enable_private_ingress ? 1 : 0
+  for_each = local.private_listeners
 
   network_load_balancer_id = oci_network_load_balancer_network_load_balancer.private_ingress[0].id
-  name                     = "http"
+  name                     = each.key
   policy                   = "FIVE_TUPLE"
   is_preserve_source       = false
 
   health_checker {
     protocol = "TCP"
-    port     = local.private_ingress_node_port
+    port     = each.value.node_port
   }
 }
 
 resource "oci_network_load_balancer_backend" "private_ingress" {
-  count = var.enable_private_ingress ? 1 : 0
+  for_each = local.private_listeners
 
   network_load_balancer_id = oci_network_load_balancer_network_load_balancer.private_ingress[0].id
-  backend_set_name         = oci_network_load_balancer_backend_set.private_ingress[0].name
+  backend_set_name         = oci_network_load_balancer_backend_set.private_ingress[each.key].name
   ip_address               = oci_core_instance.lab.private_ip
-  port                     = local.private_ingress_node_port
+  port                     = each.value.node_port
 }
 
 resource "oci_network_load_balancer_listener" "private_ingress" {
-  count = var.enable_private_ingress ? 1 : 0
+  for_each = local.private_listeners
 
   network_load_balancer_id = oci_network_load_balancer_network_load_balancer.private_ingress[0].id
-  default_backend_set_name = oci_network_load_balancer_backend_set.private_ingress[0].name
-  name                     = "http"
-  port                     = 80
-  protocol                 = "TCP"
+  default_backend_set_name = oci_network_load_balancer_backend_set.private_ingress[each.key].name
+  name                     = each.key
+  port                     = each.value.port
+  protocol                 = each.value.protocol
 }

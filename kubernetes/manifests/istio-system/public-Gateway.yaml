@@ -22,15 +22,15 @@ spec:
           selector:
             matchLabels:
               k3s-lab-ingress: public
-    - name: hello-https
-      hostname: hello.javazap.dev
+    - name: https
+      hostname: "*.javazap.dev"
       port: 443
       protocol: HTTPS
       tls:
         mode: Terminate
         certificateRefs:
           - kind: Secret
-            name: hello-javazap-dev-tls
+            name: javazap-dev-wildcard-tls
       allowedRoutes:
         namespaces:
           from: Selector

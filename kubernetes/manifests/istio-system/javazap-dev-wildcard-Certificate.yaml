@@ -1,12 +1,12 @@
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: hello-javazap-dev
+  name: javazap-dev-wildcard
   namespace: istio-system
 spec:
-  secretName: hello-javazap-dev-tls
+  secretName: javazap-dev-wildcard-tls
   issuerRef:
     name: letsencrypt-javazap
     kind: ClusterIssuer
   dnsNames:
-    - hello.javazap.dev
+    - "*.javazap.dev"

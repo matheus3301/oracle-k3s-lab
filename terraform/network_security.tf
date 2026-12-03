@@ -127,59 +127,98 @@ resource "oci_core_network_security_group" "private_ingress" {
 
 resource "oci_core_network_security_group_security_rule" "private_listener" {
   #checkov:skip=CKV_OCI_21:Stateful HTTP tracks replies to the instance security group.
-  count = var.enable_private_ingress ? 1 : 0
+  for_each = local.private_port_rules
 
   network_security_group_id = oci_core_network_security_group.private_ingress[0].id
-  description               = "Accept HTTP from the lab subnet router."
+  description               = format("Accept %s from the lab subnet router.", upper(each.key))
   direction                 = "INGRESS"
-  protocol                  = "6"
+  protocol                  = each.value.ip_protocol
   source                    = oci_core_network_security_group.instance.id
   source_type               = "NETWORK_SECURITY_GROUP"
   stateless                 = false
 
-  tcp_options {
-    destination_port_range {
-      min = 80
-      max = 80
+  dynamic "tcp_options" {
+    for_each = each.value.ip_protocol == "6" ? [each.value.port] : []
+    content {
+      destination_port_range {
+        min = tcp_options.value
+        max = tcp_options.value
+      }
+    }
+  }
+
+  dynamic "udp_options" {
+    for_each = each.value.ip_protocol == "17" ? [each.value.port] : []
+    content {
+      destination_port_range {
+        min = udp_options.value
+        max = udp_options.value
+      }
     }
   }
 }
 
 resource "oci_core_network_security_group_security_rule" "private_to_backend" {
-  count = var.enable_private_ingress ? 1 : 0
+  for_each = local.private_port_rules
 
   network_security_group_id = oci_core_network_security_group.private_ingress[0].id
-  description               = "Forward HTTP to the private Istio gateway NodePort."
+  description               = each.key == "http" ? "Forward HTTP to the private Istio gateway NodePort." : format("Forward %s to its private NodePort.", upper(each.key))
   direction                 = "EGRESS"
-  protocol                  = "6"
+  protocol                  = each.value.ip_protocol
   destination               = oci_core_network_security_group.instance.id
   destination_type          = "NETWORK_SECURITY_GROUP"
   stateless                 = false
 
-  tcp_options {
-    destination_port_range {
-      min = local.private_ingress_node_port
-      max = local.private_ingress_node_port
+  dynamic "tcp_options" {
+    for_each = each.value.ip_protocol == "6" ? [each.value.node_port] : []
+    content {
+      destination_port_range {
+        min = tcp_options.value
+        max = tcp_options.value
+      }
+    }
+  }
+
+  dynamic "udp_options" {
+    for_each = each.value.ip_protocol == "17" ? [each.value.node_port] : []
+    content {
+      destination_port_range {
+        min = udp_options.value
+        max = udp_options.value
+      }
     }
   }
 }
 
 resource "oci_core_network_security_group_security_rule" "from_private_ingress" {
   #checkov:skip=CKV_OCI_21:Stateful backend traffic tracks replies to the private load balancer.
-  count = var.enable_private_ingress ? 1 : 0
+  for_each = local.private_port_rules
 
   network_security_group_id = oci_core_network_security_group.instance.id
-  description               = "Accept the private Istio gateway NodePort from the private NLB."
+  description               = each.key == "http" ? "Accept the private Istio gateway NodePort from the private NLB." : format("Accept the private %s NodePort from the private NLB.", upper(each.key))
   direction                 = "INGRESS"
-  protocol                  = "6"
+  protocol                  = each.value.ip_protocol
   source                    = oci_core_network_security_group.private_ingress[0].id
   source_type               = "NETWORK_SECURITY_GROUP"
   stateless                 = false
 
-  tcp_options {
-    destination_port_range {
-      min = local.private_ingress_node_port
-      max = local.private_ingress_node_port
+  dynamic "tcp_options" {
+    for_each = each.value.ip_protocol == "6" ? [each.value.node_port] : []
+    content {
+      destination_port_range {
+        min = tcp_options.value
+        max = tcp_options.value
+      }
+    }
+  }
+
+  dynamic "udp_options" {
+    for_each = each.value.ip_protocol == "17" ? [each.value.node_port] : []
+    content {
+      destination_port_range {
+        min = udp_options.value
+        max = udp_options.value
+      }
     }
   }
 }

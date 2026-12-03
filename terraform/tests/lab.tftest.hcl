@@ -110,12 +110,19 @@ run "private_istio_ingress" {
       length(oci_network_load_balancer_network_load_balancer.private_ingress) == 1 &&
       oci_network_load_balancer_network_load_balancer.private_ingress[0].is_private &&
       !oci_network_load_balancer_network_load_balancer.private_ingress[0].is_preserve_source_destination &&
-      !oci_network_load_balancer_backend_set.private_ingress[0].is_preserve_source &&
+      !oci_network_load_balancer_backend_set.private_ingress["http"].is_preserve_source &&
       output.private_ingress_route == "10.70.20.10/32" &&
-      oci_network_load_balancer_listener.private_ingress[0].port == 80 &&
-      oci_network_load_balancer_backend.private_ingress[0].port == 31080 &&
-      oci_core_network_security_group_security_rule.private_listener[0].source_type == "NETWORK_SECURITY_GROUP" &&
-      oci_core_network_security_group_security_rule.from_private_ingress[0].source_type == "NETWORK_SECURITY_GROUP"
+      oci_network_load_balancer_listener.private_ingress["http"].port == 80 &&
+      oci_network_load_balancer_backend.private_ingress["http"].port == 31080 &&
+      oci_network_load_balancer_listener.private_ingress["https"].port == 443 &&
+      oci_network_load_balancer_backend.private_ingress["https"].port == 31443 &&
+      oci_network_load_balancer_listener.private_ingress["dns"].port == 53 &&
+      oci_network_load_balancer_listener.private_ingress["dns"].protocol == "TCP_AND_UDP" &&
+      oci_network_load_balancer_backend.private_ingress["dns"].port == 31053 &&
+      oci_core_network_security_group_security_rule.private_listener["https"].source_type == "NETWORK_SECURITY_GROUP" &&
+      oci_core_network_security_group_security_rule.private_listener["dns-udp"].protocol == "17" &&
+      oci_core_network_security_group_security_rule.from_private_ingress["dns-udp"].source_type == "NETWORK_SECURITY_GROUP" &&
+      oci_core_network_security_group_security_rule.from_private_ingress["dns-udp"].protocol == "17"
     )
     error_message = "Private ingress must keep a separate private VIP and NAT backend with security-group scoped traffic."
   }

@@ -9,7 +9,7 @@ spec:
   parentRefs:
     - name: public
       namespace: istio-system
-      sectionName: hello-https
+      sectionName: https
   hostnames:
     - hello.javazap.dev
   rules:

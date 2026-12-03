@@ -12,7 +12,7 @@ This repository holds a single-node K3s lab for Kubernetes administration practi
 | Public subnet | k3s-lab-public, `10.70.10.0/24`, with the public NLB and a route to the Internet Gateway |
 | Administration | OCI Bastion for bootstrap. OpenSSH over the existing Tailscale tailnet after enrollment |
 | [Public ingress](#add-public-istio-ingress) | Public NLB on TCP 80 and 443, with HTTPS terminated by the Istio `public` Gateway |
-| [Private ingress](#add-private-istio-ingress) | Tailscale host route `10.70.20.10/32` to the private NLB on TCP 80, backed by the Istio `private` Gateway |
+| [Private ingress](#add-private-istio-ingress) | Tailscale route `10.70.20.10/32` to the private NLB. Istio serves HTTP and HTTPS, and a dedicated CoreDNS Service answers split DNS on port 53 |
 
 The VM has a private IP, requires IMDSv2, and uses the OCI-managed default boot-volume encryption at rest with paravirtual encryption in transit. The instance security group allows SSH from the Bastion endpoint. The Bastion accepts connections from a single workstation IPv4 address. The Kubernetes API is reached through the tailnet. The public subnet has an empty security list. Enabling an NLB listener adds access only on its public port, with backend rules bound to the NLB security group.
 
@@ -62,11 +62,12 @@ flowchart LR
     PublicNLB["Public NLB<br/>TCP 80 and 443"]
     Tailnet["Tailscale client"]
     Router["Subnet router on k3s-lab-01"]
-    PrivateNLB["Private NLB<br/>10.70.20.10:80"]
+    PrivateNLB["Private NLB<br/>10.70.20.10"]
 
     subgraph Cluster["K3s on k3s-lab-01"]
         Public["Istio public Gateway<br/>NodePorts 30080 and 30443"]
-        Private["Istio private Gateway<br/>NodePort 31080"]
+        Private["Istio private Gateway<br/>NodePorts 31080 and 31443"]
+        PrivateDNS["CoreDNS split-DNS Service<br/>NodePort 31053"]
         HelloPublic["hello-public namespace<br/>Nginx"]
         HelloPrivate["hello-private namespace<br/>Nginx"]
     end
@@ -74,8 +75,9 @@ flowchart LR
     Browser -. "DNS lookup" .-> DNS
     Browser -->|HTTP or HTTPS| PublicNLB --> Public
     Public -->|/hello-public| HelloPublic
-    Tailnet -->|Tailnet tunnel| Router -->|10.70.20.10/32| PrivateNLB --> Private
-    Private -->|/hello-private| HelloPrivate
+    Tailnet -->|Tailnet tunnel| Router -->|10.70.20.10/32| PrivateNLB
+    PrivateNLB -->|TCP 80 and 443| Private -->|hello-private.javazap.dev| HelloPrivate
+    PrivateNLB -->|TCP and UDP 53| PrivateDNS
 ```
 
 ## Terraform files
@@ -92,6 +94,7 @@ Terraform loads these files from a single root and manages them in the same stat
 | [`compute.tf`](terraform/compute.tf) | Ampere VM and its image and availability domain lookups |
 | [`bastion.tf`](terraform/bastion.tf) | OCI Bastion for SSH bootstrap |
 | [`iam.tf`](terraform/iam.tf) | Optional OCI administrator signing key registration |
+| [`moved.tf`](terraform/moved.tf) | State address migrations for the private listeners and security rules |
 
 ## Review and deploy
 
@@ -185,21 +188,29 @@ ingress_node_ports = {
 
 Terraform configures one public NLB with TCP listeners on ports 80 and 443 and a TCP health check per backend. Run `terraform output -raw network_load_balancer_public_ip` in `terraform/` and match the result to the target annotation in the [public Gateway](kubernetes/manifests/istio-system/public-Gateway.yaml). Update that annotation if the NLB's public IP changes. [OCI NLB backends](https://docs.oracle.com/en-us/iaas/Content/NetworkLoadBalancer/BackendServers/backend-server-management.htm)
 
-Sync the Cloudflare Secrets and install [ExternalDNS](kubernetes/helm/#externaldns). Apply the [Let's Encrypt issuer](kubernetes/manifests/cert-manager/letsencrypt-javazap-ClusterIssuer.yaml) and [Certificate](kubernetes/manifests/istio-system/hello-javazap-dev-Certificate.yaml). Once the certificate is ready, apply the [gateway ConfigMap](kubernetes/manifests/istio-system/public-gateway-ConfigMap.yaml), the public Gateway, and the Hello World manifests. ExternalDNS publishes the hostname from the HTTPS route. [cert-manager Cloudflare DNS-01](https://cert-manager.io/docs/configuration/acme/dns01/cloudflare/) · [Istio secure gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/secure-ingress/)
+Sync the Cloudflare Secrets and install [ExternalDNS](kubernetes/helm/#externaldns). Once the [shared wildcard certificate](#shared-wildcard-tls) is ready, apply the [gateway ConfigMap](kubernetes/manifests/istio-system/public-gateway-ConfigMap.yaml), the public Gateway, and the Hello World manifests. ExternalDNS publishes the hostname from the HTTPS route. [Istio secure gateways](https://istio.io/latest/docs/tasks/traffic-management/ingress/secure-ingress/)
 
 To roll back the HTTPS listener, remove the redirect route and review a Terraform plan with only the `http` NodePort mapping. Setting the map back to `{}` removes the NLB and its ingress rules while retaining the VCN, subnets, Bastion, and VM. For a full teardown, review a separate `terraform plan -destroy -out=destroy.tfplan`, including the VM and its boot volume, before applying it. Keep the plan and state private.
 
 ## Add private Istio ingress
 
-The private ingress uses `10.70.20.10:80` in the private OCI subnet. The NLB forwards to TCP NodePort `31080` on the separate Istio `private` Gateway. Its listener accepts traffic from the VCN security group of the node that runs the Tailscale subnet router. The backend accepts traffic from the private NLB security group. Tailscale uses subnet SNAT, and the NLB uses full NAT for the backend on the same node. Both ingress paths and the subnet router depend on that node. [OCI NLB modes](https://docs.oracle.com/en-us/iaas/Content/NetworkLoadBalancer/introduction.htm) · [Tailscale subnet routers](https://tailscale.com/docs/features/subnet-routers)
+The private ingress uses `10.70.20.10` in the private OCI subnet. The NLB forwards TCP ports 80 and 443 to Istio NodePorts `31080` and `31443`, and TCP and UDP port 53 to the dedicated CoreDNS NodePort `31053`. Its listeners accept traffic from the VCN security group of the node that runs the Tailscale subnet router. The backend accepts traffic from the private NLB security group. Tailscale uses subnet SNAT, and the NLB uses full NAT for the backend on the same node. Both ingress paths and the subnet router depend on that node. [OCI NLB modes](https://docs.oracle.com/en-us/iaas/Content/NetworkLoadBalancer/introduction.htm) · [Tailscale subnet routers](https://tailscale.com/docs/features/subnet-routers)
 
 1. Set `enable_private_ingress = true` in the local Terraform variables. Review and apply the plan. Run `terraform output -raw private_ingress_route` in `terraform/` to obtain `10.70.20.10/32`.
-2. Apply [the private Gateway ConfigMap](kubernetes/manifests/istio-system/private-gateway-ConfigMap.yaml) and [the private Gateway](kubernetes/manifests/istio-system/private-Gateway.yaml). Wait for the Gateway to report `Programmed`.
+2. Once the [shared wildcard certificate](#shared-wildcard-tls) reports `Ready`, apply [the private Gateway ConfigMap](kubernetes/manifests/istio-system/private-gateway-ConfigMap.yaml), [the private Gateway](kubernetes/manifests/istio-system/private-Gateway.yaml), and the [Hello Private manifests](kubernetes/manifests/hello-private/). Wait for the Gateway to report `Programmed`.
 3. Copy the versioned [IPv4 forwarding config](setup/tailscale/99-k3s-lab-subnet-router.conf) to `/etc/sysctl.d/` on `k3s-lab-01` and load it with `sudo sysctl -p /etc/sysctl.d/99-k3s-lab-subnet-router.conf`. Advertise `10.70.20.10/32` with `sudo tailscale set --advertise-routes=10.70.20.10/32`. If the router has existing route advertisements, include them in the comma-separated value because this flag replaces the route list.
-4. Approve the `/32` for `k3s-lab-01` in the Tailscale admin console. Use the tailnet policy to grant the intended clients access to TCP 80 on the VIP. Clients use their subnet route acceptance setting to reach the VIP.
-5. Label each internal application's namespace `k3s-lab-ingress: private` and attach its `HTTPRoute` to `istio-system/private`, section `http`. The lab's public ExternalDNS release selects only routes labeled `k3s-lab-dns: public`. Add internal DNS and a TLS listener when the application hostname is selected.
+4. Approve the `/32` for `k3s-lab-01` in the Tailscale admin console. Grant the intended clients access to TCP 80 and 443 and TCP and UDP 53 on the VIP. Clients accept subnet routes and Tailscale DNS to reach the private hostname.
+5. Apply the [`tailnet-dns` namespace](kubernetes/manifests/tailnet-dns/tailnet-dns-Namespace.yaml), then the [remaining CoreDNS manifests](kubernetes/manifests/tailnet-dns/). In the Tailscale DNS admin page, add the custom nameserver `10.70.20.10` and restrict its domain to `hello-private.javazap.dev`. The lab's public ExternalDNS release only selects routes labeled `k3s-lab-dns: public`. [Tailscale restricted nameservers](https://tailscale.com/docs/features/dns)
 
-For rollback, withdraw the private `/32` from the subnet router, remove the private Gateway and its ConfigMap, and review a Terraform plan with `enable_private_ingress = false`.
+The private CoreDNS zone supplies `10.70.20.10` for `hello-private.javazap.dev`. Add a private DNS record and restricted nameserver scope for each future private hostname.
+
+For rollback, remove the restricted nameserver in Tailscale, withdraw the private `/32` from the subnet router, remove the private Gateway and CoreDNS manifests, and review a Terraform plan with `enable_private_ingress = false`.
+
+## Shared wildcard TLS
+
+Apply the [Let's Encrypt issuer](kubernetes/manifests/cert-manager/letsencrypt-javazap-ClusterIssuer.yaml) and [wildcard Certificate](kubernetes/manifests/istio-system/javazap-dev-wildcard-Certificate.yaml) using the synced Cloudflare DNS-01 token. cert-manager manages one `*.javazap.dev` certificate in `istio-system/javazap-dev-wildcard-tls`. Both Gateways reference that Secret on their `https` listener. The certificate covers single-label subdomains of `javazap.dev`. [cert-manager DNS-01](https://cert-manager.io/docs/configuration/acme/dns01/) · [Let's Encrypt wildcard challenges](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge)
+
+Label an application's namespace with `k3s-lab-ingress: public` or `k3s-lab-ingress: private`. Set its exact hostname on the `HTTPRoute` and attach it to the corresponding Gateway's `https` section. Use ExternalDNS for public records or the Tailscale resolver for private records. The wildcard certificate and DNS records have separate lifecycles. Let's Encrypt logs the wildcard in public Certificate Transparency logs. [Gateway API TLS](https://gateway-api.sigs.k8s.io/guides/tls/) · [Let's Encrypt Certificate Transparency](https://letsencrypt.org/docs/ct-logs/)
 
 ## Check both ingress paths
 
@@ -208,7 +219,8 @@ The Nginx pages give each Gateway a distinct response to check.
 | Route | Expected heading | Kubernetes manifests |
 | --- | --- | --- |
 | [Public HTTPS](https://hello.javazap.dev/hello-public) | Hello Public | [`hello-public`](kubernetes/manifests/hello-public/) |
-| [Private HTTP over Tailscale](http://10.70.20.10/hello-private) | Hello Private | [`hello-private`](kubernetes/manifests/hello-private/) |
+| [Private HTTPS over Tailscale](https://hello-private.javazap.dev/) | Hello Private | [`hello-private`](kubernetes/manifests/hello-private/) |
+| [Private IP diagnostic over Tailscale](http://10.70.20.10/hello-private) | Hello Private | [`hello-private`](kubernetes/manifests/hello-private/) |
 | [Original public HTTPS](https://hello.javazap.dev/) | Hello World | [`hello-world`](kubernetes/manifests/hello-world/) |
 
 Both new URLs return HTTP 200 on their own Gateway. `/hello-private` on the public Gateway and `/hello-public` on the private Gateway return HTTP 404. Connect to the tailnet and accept subnet routes before opening the private URL.

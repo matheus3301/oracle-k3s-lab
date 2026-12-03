@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tailnet-dns
+  namespace: tailnet-dns
+data:
+  Corefile: |
+    hello-private.javazap.dev:1053 {
+        errors
+        file /etc/coredns/hello-private.zone
+        reload
+    }
+  hello-private.zone: |
+    $ORIGIN hello-private.javazap.dev.
+    $TTL 60
+    @ IN SOA hello-private.javazap.dev. hostmaster.hello-private.javazap.dev. (
+        1 300 60 86400 60 )
+    @ IN NS hello-private.javazap.dev.
+    @ IN A 10.70.20.10
