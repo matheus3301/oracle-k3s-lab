@@ -61,8 +61,12 @@ run "private_lab" {
   }
 
   assert {
-    condition     = length(oci_network_load_balancer_network_load_balancer.ingress) == 0
-    error_message = "Public ingress must be disabled by default."
+    condition = (
+      length(oci_network_load_balancer_network_load_balancer.ingress) == 0 &&
+      length(oci_network_load_balancer_network_load_balancer.private_ingress) == 0 &&
+      output.private_ingress_route == null
+    )
+    error_message = "Public and private ingress must be disabled by default."
   }
 }
 
@@ -89,6 +93,42 @@ run "istio_ingress" {
     )
     error_message = "Opt-in ingress must use one public NLB and map only the configured HTTP and HTTPS listeners to their NodePorts."
   }
+}
+
+run "private_istio_ingress" {
+  command = plan
+
+  variables {
+    enable_private_ingress = true
+    ingress_node_ports     = { http = 30080, https = 30443 }
+  }
+
+  assert {
+    condition = (
+      length(oci_network_load_balancer_network_load_balancer.ingress) == 1 &&
+      length(oci_network_load_balancer_network_load_balancer.private_ingress) == 1 &&
+      oci_network_load_balancer_network_load_balancer.private_ingress[0].is_private &&
+      !oci_network_load_balancer_network_load_balancer.private_ingress[0].is_preserve_source_destination &&
+      !oci_network_load_balancer_backend_set.private_ingress[0].is_preserve_source &&
+      output.private_ingress_route == "10.70.20.10/32" &&
+      oci_network_load_balancer_listener.private_ingress[0].port == 80 &&
+      oci_network_load_balancer_backend.private_ingress[0].port == 31080 &&
+      oci_core_network_security_group_security_rule.private_listener[0].source_type == "NETWORK_SECURITY_GROUP" &&
+      oci_core_network_security_group_security_rule.from_private_ingress[0].source_type == "NETWORK_SECURITY_GROUP"
+    )
+    error_message = "Private ingress must keep a separate private VIP and NAT backend with security-group scoped traffic."
+  }
+}
+
+run "reject_shared_node_port" {
+  command = plan
+
+  variables {
+    enable_private_ingress = true
+    ingress_node_ports     = { http = 31080 }
+  }
+
+  expect_failures = [oci_network_load_balancer_network_load_balancer.private_ingress]
 }
 
 run "reject_ssh_listener" {

@@ -35,6 +35,12 @@ variable "compartment_ocid" {
   default     = null
 }
 
+variable "enable_private_ingress" {
+  description = "Create a private NLB for the Istio gateway reached through the lab's Tailscale subnet router."
+  type        = bool
+  default     = false
+}
+
 variable "ingress_node_ports" {
   description = "Istio ingress NodePorts for the public NLB. An empty map disables public ingress."
   type        = map(number)

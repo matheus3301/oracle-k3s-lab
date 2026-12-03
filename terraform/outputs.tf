@@ -22,6 +22,13 @@ output "network_load_balancer_public_ip" {
   ]))
 }
 
+output "private_ingress_route" {
+  description = "The private NLB IPv4 host route to advertise to the tailnet when private ingress is enabled."
+  value = one([
+    for nlb in oci_network_load_balancer_network_load_balancer.private_ingress : "${nlb.assigned_private_ipv4}/32"
+  ])
+}
+
 output "private_subnet_ocid" {
   description = "OCID of the private regional subnet."
   value       = oci_core_subnet.private.id

@@ -8,6 +8,9 @@ locals {
   private_subnet_cidr = "10.70.20.0/24"
   public_subnet_cidr  = "10.70.10.0/24"
 
+  private_ingress_address   = cidrhost(local.private_subnet_cidr, 10)
+  private_ingress_node_port = 31080
+
   ubuntu_image_ocid = var.ubuntu_image_ocid != null ? var.ubuntu_image_ocid : try(data.oci_core_images.ubuntu[0].images[0].id, null)
 
   public_listener_ports = {
