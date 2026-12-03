@@ -8,14 +8,90 @@ This repository holds a single-node K3s lab for Kubernetes administration practi
 | --- | --- |
 | Compute | k3s-lab-01, Ubuntu 24.04 ARM64, Ampere A1 Flex, 2 OCPUs, 12 GB RAM, 50 GB balanced boot volume |
 | VCN | k3s-lab-vcn, 10.70.0.0/16, São Paulo |
-| Private subnet | k3s-lab-private, 10.70.20.0/24, outbound IPv4 through the NAT Gateway |
-| Public subnet | k3s-lab-public, 10.70.10.0/24, routes to the Internet Gateway for future ingress |
+| Private subnet | k3s-lab-private, `10.70.20.0/24`, with the K3s VM, private NLB, Bastion endpoint, and outbound IPv4 through the NAT Gateway |
+| Public subnet | k3s-lab-public, `10.70.10.0/24`, with the public NLB and a route to the Internet Gateway |
 | Administration | OCI Bastion for bootstrap. OpenSSH over the existing Tailscale tailnet after enrollment |
-| Public ingress | One optional OCI Network Load Balancer that forwards HTTP and/or HTTPS to Istio gateway NodePorts |
+| [Public ingress](#add-public-istio-ingress) | Public NLB on TCP 80 and 443, with HTTPS terminated by the Istio `public` Gateway |
+| [Private ingress](#add-private-istio-ingress) | Tailscale host route `10.70.20.10/32` to the private NLB on TCP 80, backed by the Istio `private` Gateway |
 
 The VM has a private IP, requires IMDSv2, and uses the OCI-managed default boot-volume encryption at rest with paravirtual encryption in transit. The instance security group allows SSH from the Bastion endpoint. The Bastion accepts connections from a single workstation IPv4 address. The Kubernetes API is reached through the tailnet. The public subnet has an empty security list. Enabling an NLB listener adds access only on its public port, with backend rules bound to the NLB security group.
 
 The shape and volume fit the published Always Free allowance in an eligible São Paulo home-region tenancy with sufficient remaining quota. The Oracle API checks physical Ampere capacity when it launches the instance. [Always Free limits](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm#compute)
+
+### VCN and subnet layout
+
+```mermaid
+flowchart TB
+    Internet["Internet"]
+    Workstation["Administrator workstation"]
+    Bastion["OCI Bastion service"]
+
+    subgraph VCN["OCI São Paulo · k3s-lab-vcn · 10.70.0.0/16"]
+        IGW["Internet Gateway"]
+        NAT["NAT Gateway"]
+
+        subgraph Public["Public subnet · 10.70.10.0/24"]
+            PublicRoute["Public route table"]
+            PublicNLB["Public Network Load Balancer"]
+        end
+
+        subgraph Private["Private subnet · 10.70.20.0/24"]
+            PrivateRoute["Private route table"]
+            PrivateNLB["Private Network Load Balancer · 10.70.20.10"]
+            Node["k3s-lab-01 · private VNIC<br/>K3s, Istio, and Tailscale subnet router"]
+            Endpoint["Bastion private endpoint"]
+        end
+    end
+
+    Internet --> IGW --> PublicNLB
+    PublicRoute -. "Default route" .-> IGW
+    PrivateRoute -. "Default route" .-> NAT
+    Node -->|Outbound internet| NAT --> Internet
+    Workstation -->|SSH bootstrap| Bastion --> Endpoint -->|TCP 22| Node
+    Workstation -->|Tailscale administration| Node
+```
+
+### Public and private request paths
+
+Cloudflare publishes the public NLB's address as DNS only. Private clients use the approved Tailscale route for the NLB's single IPv4 address.
+
+```mermaid
+flowchart LR
+    Browser["Public browser"]
+    DNS["Cloudflare DNS · hello.javazap.dev"]
+    PublicNLB["Public NLB<br/>TCP 80 and 443"]
+    Tailnet["Tailscale client"]
+    Router["Subnet router on k3s-lab-01"]
+    PrivateNLB["Private NLB<br/>10.70.20.10:80"]
+
+    subgraph Cluster["K3s on k3s-lab-01"]
+        Public["Istio public Gateway<br/>NodePorts 30080 and 30443"]
+        Private["Istio private Gateway<br/>NodePort 31080"]
+        HelloPublic["hello-public namespace<br/>Nginx"]
+        HelloPrivate["hello-private namespace<br/>Nginx"]
+    end
+
+    Browser -. "DNS lookup" .-> DNS
+    Browser -->|HTTP or HTTPS| PublicNLB --> Public
+    Public -->|/hello-public| HelloPublic
+    Tailnet -->|Tailnet tunnel| Router -->|10.70.20.10/32| PrivateNLB --> Private
+    Private -->|/hello-private| HelloPrivate
+```
+
+## Terraform files
+
+Terraform loads these files from a single root and manages them in the same state.
+
+| File | Resources |
+| --- | --- |
+| [`vcn.tf`](terraform/vcn.tf) | VCN, Internet Gateway, and NAT Gateway |
+| [`subnets.tf`](terraform/subnets.tf) | Public and private subnets |
+| [`route_tables.tf`](terraform/route_tables.tf) | Default routes for both subnets |
+| [`network_security.tf`](terraform/network_security.tf) | Subnet security lists, network security groups, and their rules |
+| [`load_balancers.tf`](terraform/load_balancers.tf) | Both NLBs, TCP listeners, backend sets, and backends |
+| [`compute.tf`](terraform/compute.tf) | Ampere VM and its image and availability domain lookups |
+| [`bastion.tf`](terraform/bastion.tf) | OCI Bastion for SSH bootstrap |
+| [`iam.tf`](terraform/iam.tf) | Optional OCI administrator signing key registration |
 
 ## Review and deploy
 
@@ -124,3 +200,15 @@ The private ingress uses `10.70.20.10:80` in the private OCI subnet. The NLB for
 5. Label each internal application's namespace `k3s-lab-ingress: private` and attach its `HTTPRoute` to `istio-system/private`, section `http`. The lab's public ExternalDNS release selects only routes labeled `k3s-lab-dns: public`. Add internal DNS and a TLS listener when the application hostname is selected.
 
 For rollback, withdraw the private `/32` from the subnet router, remove the private Gateway and its ConfigMap, and review a Terraform plan with `enable_private_ingress = false`.
+
+## Check both ingress paths
+
+The Nginx pages give each Gateway a distinct response to check.
+
+| Route | Expected heading | Kubernetes manifests |
+| --- | --- | --- |
+| [Public HTTPS](https://hello.javazap.dev/hello-public) | Hello Public | [`hello-public`](kubernetes/manifests/hello-public/) |
+| [Private HTTP over Tailscale](http://10.70.20.10/hello-private) | Hello Private | [`hello-private`](kubernetes/manifests/hello-private/) |
+| [Original public HTTPS](https://hello.javazap.dev/) | Hello World | [`hello-world`](kubernetes/manifests/hello-world/) |
+
+Both new URLs return HTTP 200 on their own Gateway. `/hello-private` on the public Gateway and `/hello-public` on the private Gateway return HTTP 404. Connect to the tailnet and accept subnet routes before opening the private URL.

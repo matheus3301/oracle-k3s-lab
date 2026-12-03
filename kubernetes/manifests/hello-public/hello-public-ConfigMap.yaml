@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hello-public
+  namespace: hello-public
+data:
+  index.html: |
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Hello Public | Oracle K3s Lab</title>
+      </head>
+      <body>
+        <h1>Hello Public</h1>
+        <p>This page is served through the public Istio gateway over HTTPS.</p>
+      </body>
+    </html>

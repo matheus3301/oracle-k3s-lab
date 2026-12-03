@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-private
+  namespace: hello-private
+spec:
+  selector:
+    app: hello-private
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

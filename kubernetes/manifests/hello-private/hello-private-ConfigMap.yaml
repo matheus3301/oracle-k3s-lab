@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hello-private
+  namespace: hello-private
+data:
+  index.html: |
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Hello Private | Oracle K3s Lab</title>
+      </head>
+      <body>
+        <h1>Hello Private</h1>
+        <p>This page is served through the private Istio gateway reached over Tailscale.</p>
+      </body>
+    </html>
