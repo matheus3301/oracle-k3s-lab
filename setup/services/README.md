@@ -25,6 +25,8 @@ kube apply --server-side -f kubernetes/manifests/monitoring/grafana-overview-Con
 python3 setup/services/bootstrap-secrets.py
 ```
 
+To enable the personal Zot `admin` login, generate and save a password in your personal Bitwarden vault for `https://registry.javazap.dev/`. Run `python3 setup/services/bootstrap-secrets.py --zot-admin` and enter the password at the prompt. Zot stores a bcrypt hash in `zot-htpasswd`. Running the command again preserves an existing `admin` entry.
+
 ## Deploy services and routes
 
 Apply the metrics, exporter, Grafana, and Zot releases to a bootstrapped lab. Apply the routes once the private Istio Gateway, wildcard certificate, and ExternalDNS are ready.
@@ -63,7 +65,7 @@ kube -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}'
   base64 --decode | pbcopy
 ```
 
-Select **Continue as guest** in the Zot UI to browse images under `labs/` over the tailnet. That repository prefix also allows anonymous pulls. Log in with the publisher credential to push images. Use `linux/arm64` when building for the lab. Zot accepts OCI images and Docker schema 2 manifests. [Zot Docker compatibility](https://zotregistry.dev/v2.1.23/articles/docker/)
+Select **Continue as guest** in the Zot UI to browse images under `labs/` over the tailnet. That repository prefix also allows anonymous pulls. Sign in as `admin` for interactive registry administration, including deleting artifacts. Use the `lab-push` service account for automated publishing and `lab-pull` for automated pulls. Use `linux/arm64` when building for the lab. Zot accepts OCI images and Docker schema 2 manifests. [Zot Docker compatibility](https://zotregistry.dev/v2.1.23/articles/docker/)
 
 ```sh
 kube -n registry get secret zot-publisher -o jsonpath='{.data.\.dockerconfigjson}' |

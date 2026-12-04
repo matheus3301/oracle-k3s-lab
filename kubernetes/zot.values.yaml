@@ -28,6 +28,10 @@ configFiles:
         "compat": ["docker2s2"],
         "auth": { "htpasswd": { "path": "/etc/zot-auth/htpasswd" } },
         "accessControl": {
+          "adminPolicy": {
+            "users": ["admin"],
+            "actions": ["read", "create", "update", "delete"]
+          },
           "repositories": {
             "**": {
               "policies": [

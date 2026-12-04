@@ -1,9 +1,12 @@
-"""Create the Grafana and Zot credentials on the lab cluster once."""
+"""Bootstrap Grafana and Zot credentials on the lab cluster."""
 
+import argparse
 import base64
+import getpass
 import json
 import secrets
 import subprocess
+import sys
 
 
 CONTEXT = ["kubectl", "--context", "k3s-lab-01"]
@@ -45,7 +48,45 @@ def registry_password(name, username):
     return password
 
 
+def htpasswd_entry(username, password):
+    return subprocess.check_output(
+        ["htpasswd", "-niB", "-C", "10", username], input=password + "\n", text=True,
+    ).strip()
+
+
+def add_zot_admin():
+    secret = read_secret("registry", "zot-htpasswd")
+    encoded_entries = secret["data"]["htpasswd"]
+    entries = base64.b64decode(encoded_entries).decode()
+    if any(entry.startswith("admin:") for entry in entries.splitlines()):
+        print("Zot admin already exists")
+        return
+
+    if sys.stdin.isatty():
+        password = getpass.getpass("Zot admin password: ")
+    else:
+        password = sys.stdin.readline().rstrip("\r\n")
+    if not password or len(password.encode()) > 72:
+        raise SystemExit("The Zot admin password must contain between 1 and 72 bytes")
+
+    updated_entries = entries.rstrip("\n") + "\n" + htpasswd_entry("admin", password) + "\n"
+    patch = [
+        {"op": "test", "path": "/data/htpasswd", "value": encoded_entries},
+        {"op": "replace", "path": "/data/htpasswd",
+         "value": base64.b64encode(updated_entries.encode()).decode()},
+    ]
+    subprocess.run(
+        [*CONTEXT, "-n", "registry", "patch", "secret", "zot-htpasswd",
+         "--type=json", "--patch-file=/dev/stdin"],
+        input=json.dumps(patch), text=True, check=True,
+    )
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--zot-admin", action="store_true", help="Add the personal Zot admin login")
+    args = parser.parse_args()
+
     if not read_secret("monitoring", "grafana-admin"):
         create_secret("monitoring", "grafana-admin", {
             "admin-user": "admin",
@@ -56,11 +97,12 @@ def main():
     pull_password = registry_password("zot-pull", "lab-pull")
     if not read_secret("registry", "zot-htpasswd"):
         entries = [
-            subprocess.check_output(["htpasswd", "-niB", "-C", "10", username],
-                                    input=password + "\n", text=True).strip()
+            htpasswd_entry(username, password)
             for username, password in [("lab-push", push_password), ("lab-pull", pull_password)]
         ]
         create_secret("registry", "zot-htpasswd", {"htpasswd": "\n".join(entries) + "\n"})
+    if args.zot_admin:
+        add_zot_admin()
 
 
 if __name__ == "__main__":
