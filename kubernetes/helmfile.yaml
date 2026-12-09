@@ -162,6 +162,7 @@ releases:
     namespace: securo
     chart: securo/securo
     version: 0.25.0
+    timeout: 900
     waitForJobs: true
     values:
       - securo.values.yaml

@@ -38,7 +38,7 @@ fi
 unset bitwarden_token
 ```
 
-Export `BITWARDEN_ORGANIZATION_ID` and `BITWARDEN_PROJECT_ID` with the UUIDs before applying the template. The resulting store permits requests from `cert-manager` and `external-dns`.
+Export `BITWARDEN_ORGANIZATION_ID` and `BITWARDEN_PROJECT_ID` with the UUIDs before applying the template. The resulting store permits requests from `cert-manager`, `external-dns`, and `securo`.
 
 ```sh
 : "${BITWARDEN_ORGANIZATION_ID:?Set the Bitwarden organization UUID}"

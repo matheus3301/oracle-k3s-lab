@@ -38,12 +38,26 @@ persistence:
     enabled: false
 
 backend:
+  resources:
+    requests:
+      cpu: 50m
   extraEnvFrom: &pluggyEnv
     - secretRef:
         name: securo-pluggy
 
+frontend:
+  resources:
+    requests:
+      cpu: 25m
+
 celeryWorker:
+  resources:
+    requests:
+      cpu: 50m
   extraEnvFrom: *pluggyEnv
 
 celeryBeat:
+  resources:
+    requests:
+      cpu: 25m
   extraEnvFrom: *pluggyEnv
