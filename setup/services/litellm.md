@@ -14,6 +14,8 @@ Create database `litellm` and login `litellm_app` in the shared PostgreSQL insta
 | `LITELLM_SALT_KEY` | Stable random encryption key for LiteLLM |
 | `GEMINI_API_KEY` | Google AI Studio credential |
 
+Scope the Redis ACL to keys matching `litellm:*`. Allow publishing and subscribing on `litellm:litellm_proxy.auth_cache_invalidation` and `litellm:litellm_proxy.config_change`.
+
 ## Deploy
 
 ```sh
