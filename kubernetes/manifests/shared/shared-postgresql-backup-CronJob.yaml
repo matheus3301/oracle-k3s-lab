@@ -42,7 +42,7 @@ spec:
                 - |
                   set -o pipefail
                   case "$SOURCE_DATABASE" in
-                    ''|*[!a-z0-9_]*) echo 'Invalid source database name' >&2; exit 1 ;;
+                    ''|*[!a-z0-9_-]*) echo 'Invalid source database name' >&2; exit 1 ;;
                   esac
                   umask 077
                   work=$(mktemp -d /work/backup.XXXXXX)
