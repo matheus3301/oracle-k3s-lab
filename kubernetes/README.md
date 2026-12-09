@@ -35,7 +35,7 @@ helmfile -f kubernetes/helmfile.yaml diff
 helmfile -f kubernetes/helmfile.yaml apply
 ```
 
-The [services runbook](../setup/services/) covers VictoriaMetrics Single, Grafana, and Zot. Complete the [Securo prerequisites](../setup/services/securo.md) before applying its release.
+The [services runbook](../setup/services/) covers VictoriaMetrics Single, Grafana, and Zot. Follow the [shared data services runbook](../setup/services/shared-data.md) to provision PostgreSQL and Redis, and complete the [Securo prerequisites](../setup/services/securo.md) before applying its release.
 
 ### Istio ambient
 
