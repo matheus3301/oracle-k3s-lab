@@ -50,31 +50,12 @@ gateway:
         secretKeyRef:
           name: litellm-runtime
           key: LITELLM_SALT_KEY
-    - name: GEMINI_API_KEY
-      valueFrom:
-        secretKeyRef:
-          name: litellm-runtime
-          key: GEMINI_API_KEY
   config:
     proxy_config:
-      model_list:
-        - model_name: "gpt-*"
-          litellm_params:
-            model: "chatgpt/gpt-*"
-          model_info:
-            mode: responses
-        - model_name: "codex-*"
-          litellm_params:
-            model: "chatgpt/codex-*"
-          model_info:
-            mode: responses
-        - model_name: gemini-3.8-flash
-          litellm_params:
-            model: gemini/gemini-3.8-flash
-            api_key: os.environ/GEMINI_API_KEY
       litellm_settings:
         turn_off_message_logging: true
       general_settings:
+        store_model_in_db: true
         coordination_redis:
           url: os.environ/REDIS_URL
           namespace: litellm
