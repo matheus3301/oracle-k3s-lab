@@ -13,7 +13,7 @@ Create database `litellm` and login `litellm_app` in the shared PostgreSQL insta
 | `master-key` | Generated LiteLLM administrator key with the `sk-` prefix |
 | `LITELLM_SALT_KEY` | Stable random encryption key for LiteLLM |
 
-Scope the Redis ACL to keys matching `litellm:*`. Allow publishing and subscribing on `litellm:litellm_proxy.auth_cache_invalidation` and `litellm:litellm_proxy.config_change`.
+Scope the Redis ACL to keys matching `litellm:*`. Allow publishing and subscribing on `litellm:litellm_proxy.auth_cache_invalidation` and `litellm:litellm_proxy.config_change`. Allow `TIME` so the rate limiter can preserve counter expiry.
 
 ## Deploy
 
@@ -29,14 +29,12 @@ curl --fail https://litellm.javazap.dev/health/liveliness
 
 The [Admin UI](https://litellm.javazap.dev/ui) manages models and provider credentials in PostgreSQL. In **Models + Endpoints → LLM Credentials**, add or rotate the Google AI Studio key under `google-ai-studio`. Attach that named credential to `gemini-3.8-flash`. Keep `LITELLM_SALT_KEY` unchanged so LiteLLM can decrypt stored credentials after rollouts.
 
-For a fresh database, register these deployments through the Admin UI or the [management API](https://docs.litellm.ai/docs/proxy/configuration/api).
+For a fresh database, add `gemini-3.8-flash` with provider model `gemini/gemini-3.8-flash` and the named Google AI Studio credential. Register additional API-backed deployments through the Admin UI or the [management API](https://docs.litellm.ai/docs/proxy/configuration/api).
 
-| Model name | LiteLLM model | Authentication |
-| --- | --- | --- |
-| `gemini-3.8-flash` | `gemini/gemini-3.8-flash` | Named Google AI Studio credential |
-| `gpt-*` | `chatgpt/gpt-*` | ChatGPT sign-in forwarded by Codex |
-| `codex-*` | `chatgpt/codex-*` | ChatGPT sign-in forwarded by Codex |
+## Send requests
 
-Set `model_info.mode` to `responses` for both ChatGPT deployments. Issue a LiteLLM virtual key with access to both patterns and follow the [LiteLLM subscription setup](https://docs.litellm.ai/docs/tutorials/openai_codex_byok).
+Sign in to the [Playground](https://litellm.javazap.dev/ui/playground/) and select `gemini-3.8-flash`. For an OpenAI-compatible application, set its base URL to `https://litellm.javazap.dev/v1` and authenticate with a LiteLLM virtual key allowed to use that model. Gemini usage follows the Google project's quota and billing.
 
-Select `gemini-3.8-flash` in the Playground or Chat UI. Gemini usage follows the Google project's quota and billing. A browser chat would need a separate gateway-owned ChatGPT session to use the subscription models. The lab uses the account signed into the Codex client for those requests.
+## Use a ChatGPT subscription from Codex
+
+Set the Codex provider base URL to `https://litellm.javazap.dev/backend-api/codex`. The native endpoint forwards the sign-in that Codex already uses. Send a LiteLLM virtual key in `x-litellm-api-key` with access to the OpenAI model names the client uses. The existing `javazap-litellm` CLI profile uses this endpoint. The regular gateway catalog contains deployments that can be called with the gateway credential alone. [LiteLLM native Codex setup](https://docs.litellm.ai/docs/tutorials/openai_codex_byok)
