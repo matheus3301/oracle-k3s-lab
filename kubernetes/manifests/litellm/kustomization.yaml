@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: litellm
+resources:
+  - litellm-Namespace.yaml
+  - litellm-chatgpt-session-PersistentVolumeClaim.yaml
+  - litellm-https-HTTPRoute.yaml
+  - litellm-model-catalog-CronJob.yaml
+configMapGenerator:
+  - name: litellm-model-catalog
+    files:
+      - sync_model_catalog.py
+generatorOptions:
+  disableNameSuffixHash: true
