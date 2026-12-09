@@ -19,6 +19,7 @@ Scope the Redis ACL to keys matching `litellm:*`. Allow publishing and subscribi
 
 ```sh
 kubectl --context k3s-lab-01 apply -f kubernetes/manifests/litellm/litellm-Namespace.yaml
+kubectl --context k3s-lab-01 apply -f kubernetes/manifests/litellm/litellm-chatgpt-session-PersistentVolumeClaim.yaml
 helmfile -f kubernetes/helmfile.yaml --selector name=litellm sync
 kubectl --context k3s-lab-01 apply -f kubernetes/manifests/litellm/litellm-https-HTTPRoute.yaml
 kubectl --context k3s-lab-01 -n litellm rollout status deployment/litellm
@@ -33,8 +34,22 @@ For a fresh database, add `gemini-3.8-flash` with provider model `gemini/gemini-
 
 ## Send requests
 
-Sign in to the [Playground](https://litellm.javazap.dev/ui/playground/) and select `gemini-3.8-flash`. For an OpenAI-compatible application, set its base URL to `https://litellm.javazap.dev/v1` and authenticate with a LiteLLM virtual key allowed to use that model. Gemini usage follows the Google project's quota and billing.
+Sign in to the [Playground](https://litellm.javazap.dev/ui/playground/) and select `gpt-6.2-sol` for the connected ChatGPT subscription or `gemini-3.8-flash` for Google AI Studio. For an OpenAI-compatible application, set its base URL to `https://litellm.javazap.dev/v1` and authenticate with a LiteLLM virtual key allowed to use the selected model. Gemini usage follows the Google project's quota and billing.
 
 ## Use a ChatGPT subscription from Codex
 
-Set the Codex provider base URL to `https://litellm.javazap.dev/backend-api/codex`. The native endpoint forwards the sign-in that Codex already uses. Send a LiteLLM virtual key in `x-litellm-api-key` with access to the OpenAI model names the client uses. The existing `javazap-litellm` CLI profile uses this endpoint. The regular gateway catalog contains deployments that can be called with the gateway credential alone. [LiteLLM native Codex setup](https://docs.litellm.ai/docs/tutorials/openai_codex_byok)
+Set the Codex provider base URL to `https://litellm.javazap.dev/backend-api/codex`. The native endpoint forwards the sign-in that Codex already uses. Send a LiteLLM virtual key in `x-litellm-api-key` with access to the OpenAI model names the client uses. The existing `javazap-litellm` CLI profile uses this endpoint. [LiteLLM native Codex setup](https://docs.litellm.ai/docs/tutorials/openai_codex_byok)
+
+## Connect a ChatGPT subscription for direct requests
+
+Authorize a dedicated ChatGPT session for the gateway using the LiteLLM device authorization flow. Run the interactive bootstrap from a synchronous process in the pod and complete the one-time authorization in the OpenAI browser page:
+
+```sh
+kubectl --context k3s-lab-01 -n litellm exec deployment/litellm -- sh -ec '
+  umask 077
+  mkdir -p "$CHATGPT_TOKEN_DIR"
+  exec /app/.venv/bin/python -c "from litellm.llms.chatgpt.authenticator import Authenticator; Authenticator().get_access_token()"
+'
+```
+
+The proxy stores and refreshes the session in a writable directory on the PVC. Keep the token file private and retain the single replica and worker. After authorizing the account, add `gpt-6.2-sol` backed by `chatgpt/gpt-6.2-sol` with model mode `responses` in the Admin UI or management API. Requests to that deployment use the connected subscription's quota. Grant access only to gateway users and keys intended to use that account. [LiteLLM ChatGPT provider](https://docs.litellm.ai/docs/providers/chatgpt)

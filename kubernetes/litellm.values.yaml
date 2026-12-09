@@ -37,6 +37,8 @@ gateway:
     enabled: false
   strategy:
     type: Recreate
+  podSecurityContext:
+    fsGroup: 65532
   resources:
     requests:
       cpu: 80m
@@ -45,11 +47,20 @@ gateway:
       cpu: "1"
       memory: 2Gi
   extraEnv:
+    - name: CHATGPT_TOKEN_DIR
+      value: /var/lib/litellm/chatgpt/session
     - name: LITELLM_SALT_KEY
       valueFrom:
         secretKeyRef:
           name: litellm-runtime
           key: LITELLM_SALT_KEY
+  volumes:
+    - name: chatgpt-session
+      persistentVolumeClaim:
+        claimName: litellm-chatgpt-session
+  volumeMounts:
+    - name: chatgpt-session
+      mountPath: /var/lib/litellm/chatgpt
   config:
     proxy_config:
       litellm_settings:
