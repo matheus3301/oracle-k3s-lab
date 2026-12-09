@@ -1,0 +1,72 @@
+fullnameOverride: shared-redis
+architecture: standalone
+
+image:
+  digest: sha256:94663aefa4f26531c1f63dfe3d0ea175c45a6b70cd3d30323324a86d928532b0
+
+auth:
+  existingSecret: shared-redis-auth
+  existingSecretPasswordKey: redis-password
+
+commonConfiguration: |-
+  appendonly yes
+  save ""
+  maxmemory 192mb
+  maxmemory-policy noeviction
+  aclfile /data/users.acl
+
+master:
+  initContainers:
+    - name: initialize-acl
+      image: docker.io/bitnami/redis@sha256:94663aefa4f26531c1f63dfe3d0ea175c45a6b70cd3d30323324a86d928532b0
+      command: [/bin/sh, -ec]
+      args:
+        - |
+          if [ ! -s /data/users.acl ]; then
+            umask 077
+            hash=$(printf '%s' "$ADMIN_PASSWORD" | sha256sum | cut -d ' ' -f 1)
+            printf 'user default on #%s ~* &* +@all\n' "$hash" > /data/users.acl.tmp
+            mv /data/users.acl.tmp /data/users.acl
+          fi
+      env:
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: shared-redis-auth
+              key: redis-password
+      volumeMounts:
+        - name: redis-data
+          mountPath: /data
+      securityContext:
+        runAsUser: 1001
+        runAsGroup: 1001
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 20m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 32Mi
+  service:
+    type: ClusterIP
+  persistence:
+    storageClass: shared-local-path
+    size: 2Gi
+  persistentVolumeClaimRetentionPolicy:
+    enabled: true
+    whenScaled: Retain
+    whenDeleted: Retain
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+
+networkPolicy:
+  enabled: false

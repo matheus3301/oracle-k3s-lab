@@ -18,6 +18,12 @@ repositories:
   - name: project-zot
     url: ghcr.io/project-zot/helm-charts
     oci: true
+  - name: securo
+    url: ghcr.io/securo-finance/charts
+    oci: true
+  - name: bitnami
+    url: registry-1.docker.io/bitnamicharts
+    oci: true
   - name: litellm
     url: ghcr.io/berriai/litellm/chart
     oci: true
@@ -157,6 +163,34 @@ releases:
     version: 0.1.136
     values:
       - zot.values.yaml
+
+  - name: shared-redis
+    namespace: shared
+    chart: bitnami/redis
+    version: 28.3.20
+    timeout: 600
+    values:
+      - shared-redis.values.yaml
+
+  - name: shared-postgresql
+    namespace: shared
+    chart: bitnami/postgresql
+    version: 18.12.32
+    timeout: 600
+    values:
+      - shared-postgresql.values.yaml
+
+  - name: securo
+    namespace: securo
+    chart: securo/securo
+    version: 0.25.0
+    needs:
+      - shared/shared-postgresql
+      - shared/shared-redis
+    timeout: 900
+    waitForJobs: true
+    values:
+      - securo.values.yaml
 
   - name: litellm
     namespace: litellm

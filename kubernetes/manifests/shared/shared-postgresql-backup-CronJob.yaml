@@ -1,0 +1,88 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: shared-postgresql-backup
+  namespace: shared
+spec:
+  schedule: "0 3 * * *"
+  timeZone: America/Fortaleza
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 480
+      template:
+        metadata:
+          labels:
+            k3s-lab-data-access: shared
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: backup
+              image: docker.io/pgvector/pgvector:pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+              envFrom:
+                - secretRef:
+                    name: shared-postgresql-backup
+              env:
+                - {name: PGCONNECT_TIMEOUT, value: "12"}
+                - {name: PGAPPNAME, value: shared-postgresql-backup}
+              command: [/bin/bash, -ec]
+              args:
+                - |
+                  set -o pipefail
+                  case "$SOURCE_DATABASE" in
+                    ''|*[!a-z0-9_-]*) echo 'Invalid source database name' >&2; exit 1 ;;
+                  esac
+                  umask 077
+                  work=$(mktemp -d /work/backup.XXXXXX)
+                  trap 'rm -rf "$work"' EXIT
+                  archive="$work/snapshot.dump"
+
+                  PGPASSWORD="$SOURCE_PASSWORD" pg_dump --no-password --format=custom \
+                    --host="$SOURCE_HOST" --port="$SOURCE_PORT" --username="$SOURCE_USER" \
+                    --dbname="$SOURCE_DATABASE" --file="$archive"
+                  pg_restore --list "$archive" >/dev/null
+                  checksum=$(sha256sum "$archive" | cut -d ' ' -f 1)
+
+                  if ! {
+                    printf '%s,%s,\\x' "$SOURCE_DATABASE" "$checksum"
+                    od -An -v -tx1 "$archive" | tr -d '[:space:]'
+                    printf '\n'
+                  } | PGPASSWORD="$DESTINATION_PASSWORD" psql -Xq -w -v ON_ERROR_STOP=1 \
+                      --host="$DESTINATION_HOST" --port="$DESTINATION_PORT" \
+                      --username="$DESTINATION_USER" --dbname="$DESTINATION_DATABASE" \
+                      -c '\copy backups.postgresql_snapshots(source_database, checksum, archive) FROM STDIN WITH (FORMAT csv)' \
+                      >"$work/upload.log" 2>&1; then
+                    echo 'Backup archive was not accepted by the remote PostgreSQL server' >&2
+                    exit 1
+                  fi
+                  printf 'Stored backup for %s with checksum %s (%s bytes)\n' \
+                    "$SOURCE_DATABASE" "$checksum" "$(wc -c < "$archive" | tr -d '[:space:]')"
+              volumeMounts:
+                - {name: work, mountPath: /work}
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  cpu: 300m
+                  memory: 192Mi
+          volumes:
+            - name: work
+              emptyDir:
+                sizeLimit: 512Mi

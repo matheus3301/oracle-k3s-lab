@@ -1,0 +1,79 @@
+global:
+  domain: securo.javazap.dev
+  tls: true
+  existingSecret: securo-runtime-local
+
+config:
+  registrationEnabled: "false"
+  agentsEnabled: "true"
+  agentsExternalMcpUrl: https://securo.javazap.dev/mcp
+  agentsMcpExternalTtlDays: "14"
+  # The backend and Celery receive their authenticated URLs from securo-redis-local.
+  redisUrl: ""
+  celeryBrokerUrl: ""
+  celeryResultBackend: ""
+  storageProvider: s3
+  storageS3Bucket: securo-attachments
+  storageS3Region: garage
+  storageS3EndpointUrl: http://javazap-cloud.tilapia-denebola.ts.net:3900
+  # Garage uses HTTP inside the encrypted Tailscale transport.
+  storageS3AllowInsecureHttp: "true"
+  storageS3AddressingStyle: path
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: private
+      namespace: istio-system
+      sectionName: https
+
+postgresql:
+  enabled: false
+
+redis:
+  enabled: false
+
+persistence:
+  attachments:
+    enabled: false
+  agentKnowledge:
+    enabled: false
+  agentEmbeddingModels:
+    enabled: false
+
+backend:
+  resources:
+    requests:
+      cpu: 50m
+  extraEnvFrom: &backendSecrets
+    - secretRef:
+        name: securo-pluggy
+    - secretRef:
+        name: securo-redis-local
+
+frontend:
+  resources:
+    requests:
+      cpu: 25m
+
+celeryWorker:
+  resources:
+    requests:
+      cpu: 50m
+  extraEnvFrom: *backendSecrets
+
+celeryBeat:
+  resources:
+    requests:
+      cpu: 25m
+  extraEnvFrom: *backendSecrets
+
+mcpServer:
+  enabled: true
+  publicRoute: true
+  resources:
+    requests:
+      cpu: 50m
+  extraEnvFrom:
+    - secretRef:
+        name: securo-redis-local
