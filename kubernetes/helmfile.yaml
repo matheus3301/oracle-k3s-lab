@@ -18,6 +18,9 @@ repositories:
   - name: project-zot
     url: ghcr.io/project-zot/helm-charts
     oci: true
+  - name: securo
+    url: ghcr.io/securo-finance/charts
+    oci: true
 
 helmDefaults:
   kubeContext: k3s-lab-01
@@ -154,3 +157,11 @@ releases:
     version: 0.1.136
     values:
       - zot.values.yaml
+
+  - name: securo
+    namespace: securo
+    chart: securo/securo
+    version: 0.25.0
+    waitForJobs: true
+    values:
+      - securo.values.yaml

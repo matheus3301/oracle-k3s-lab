@@ -1,0 +1,49 @@
+global:
+  domain: securo.javazap.dev
+  tls: true
+  existingSecret: securo-runtime
+
+config:
+  registrationEnabled: "false"
+  storageProvider: s3
+  storageS3Bucket: securo-attachments
+  storageS3Region: garage
+  storageS3EndpointUrl: http://javazap-cloud.tilapia-denebola.ts.net:3900
+  # Garage uses HTTP inside the encrypted Tailscale transport.
+  storageS3AllowInsecureHttp: "true"
+  storageS3AddressingStyle: path
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: private
+      namespace: istio-system
+      sectionName: https
+
+postgresql:
+  enabled: false
+
+redis:
+  image:
+    tag: 8.12.2-alpine
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+persistence:
+  attachments:
+    enabled: false
+
+backend:
+  extraEnvFrom: &pluggyEnv
+    - secretRef:
+        name: securo-pluggy
+
+celeryWorker:
+  extraEnvFrom: *pluggyEnv
+
+celeryBeat:
+  extraEnvFrom: *pluggyEnv
