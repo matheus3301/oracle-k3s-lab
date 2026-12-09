@@ -17,3 +17,5 @@ spec:
               app.kubernetes.io/instance: securo
       ports:
         - port: 6379
+        # Istio ambient tunnels workload traffic over HBONE.
+        - port: 15008
