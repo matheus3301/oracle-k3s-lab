@@ -5,6 +5,9 @@ global:
 
 config:
   registrationEnabled: "false"
+  agentsEnabled: "true"
+  agentsExternalMcpUrl: https://securo.javazap.dev/mcp
+  agentsMcpExternalTtlDays: "14"
   # The backend and Celery receive their authenticated URLs from securo-redis.
   redisUrl: ""
   celeryBrokerUrl: ""
@@ -33,6 +36,10 @@ redis:
 persistence:
   attachments:
     enabled: false
+  agentKnowledge:
+    enabled: false
+  agentEmbeddingModels:
+    enabled: false
 
 backend:
   resources:
@@ -60,3 +67,13 @@ celeryBeat:
     requests:
       cpu: 25m
   extraEnvFrom: *backendSecrets
+
+mcpServer:
+  enabled: true
+  publicRoute: true
+  resources:
+    requests:
+      cpu: 50m
+  extraEnvFrom:
+    - secretRef:
+        name: securo-redis

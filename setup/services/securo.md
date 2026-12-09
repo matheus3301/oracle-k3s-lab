@@ -40,4 +40,8 @@ After rotating the Pluggy items in Bitwarden, wait for ESO to sync the updated S
 
 The Redis ACL is persisted in the Coolify Redis configuration with AOF enabled. The previous in-cluster Redis StatefulSet is disabled and its PVC retains the pre-migration RDB snapshot. Before reverting to that snapshot, quiesce the backend and Celery and reconcile any jobs written to shared Redis since the cutover.
 
+## External MCP access
+
+The chart serves Streamable HTTP at `https://securo.javazap.dev/mcp` through the private Istio Gateway. Keep the signing key in `securo-runtime` as `AGENTS_MCP_JWT_SECRET` so the backend and MCP server share it. Securo issues external Bearer tokens for the active workspace under **Agents → Connections → External MCP access**. Tokens created with these values expire after 14 days. The Codex client uses the same Tailnet route.
+
 [Upstream chart](https://artifacthub.io/packages/helm/securo/securo) · [Securo Pluggy setup](https://docs.usesecuro.com/docs/features/bank-sync/pluggy) · [PostgreSQL 18.7 release notes](https://www.postgresql.org/docs/release/18.7/)
