@@ -18,6 +18,9 @@ repositories:
   - name: project-zot
     url: ghcr.io/project-zot/helm-charts
     oci: true
+  - name: litellm
+    url: ghcr.io/berriai/litellm/chart
+    oci: true
 
 helmDefaults:
   kubeContext: k3s-lab-01
@@ -154,3 +157,12 @@ releases:
     version: 0.1.136
     values:
       - zot.values.yaml
+
+  - name: litellm
+    namespace: litellm
+    chart: litellm/litellm
+    version: 1.113.0
+    timeout: 900
+    waitForJobs: true
+    values:
+      - litellm.values.yaml
