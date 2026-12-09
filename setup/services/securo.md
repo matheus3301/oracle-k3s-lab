@@ -5,7 +5,7 @@ Securo runs in the `securo` namespace at `https://securo.javazap.dev/`. The upst
 | Dependency | Configuration |
 | --- | --- |
 | PostgreSQL | `securo` database on shared PostgreSQL 18 via Tailscale, owned by the dedicated `securo_app` login. Install `vector` in that database as the database administrator before running the chart. |
-| Redis | Chart-managed instance with a persistent volume. Ingress is restricted to Securo pods in the same namespace. Celery uses it for jobs and scheduled syncs. |
+| Redis | The existing `shared-redis` service on the Rats, reached via MagicDNS and TCP 6379 over Tailscale. The `securo_app` ACL permits Securo's application keys and the native Celery/Kombu keys and channels. Use unique key and channel prefixes for any subsequent app on the shared instance. |
 | Attachments | Garage bucket `securo-attachments`, path-style S3, region `garage`. Its access key has read and write on that one bucket. The existing S3 HTTP endpoint is reached over Tailscale. |
 | Pluggy | External Secrets Operator syncs `securo-pluggy-client-id` and `securo-pluggy-client-secret` from the `oracle-k3s-lab` Bitwarden Secrets Manager project into the `securo-pluggy` Secret. Celery polls hourly once a connection is configured. The webhook is disabled. |
 
@@ -20,15 +20,14 @@ The Coolify resource was migrated from `postgres:18.6` to `pgvector/pgvector:pg1
 
 ## Deploy and verify
 
-Complete the [Bitwarden store bootstrap](../external-secrets/), then create the two Pluggy items in that project. Apply the namespace, Redis policy and ExternalSecret. Run the chart's migration job and check the frontend, backend, worker and scheduler before applying the DNS route.
+Complete the [Bitwarden store bootstrap](../external-secrets/), then create the two Pluggy items in that project. Apply the namespace and ExternalSecret. The `securo-redis` Kubernetes Secret supplies the authenticated Tailnet URI under `REDIS_URL`, `CELERY_BROKER_URL`, and `CELERY_RESULT_BACKEND`. Run the chart's migration job and check the frontend, backend, worker and scheduler before applying the DNS route.
 
 ```sh
 kube() { kubectl --context k3s-lab-01 "$@"; }
 kube apply --server-side -f kubernetes/manifests/securo/securo-Namespace.yaml
-kube apply --server-side -f kubernetes/manifests/securo/securo-data-NetworkPolicy.yaml \
-  -f kubernetes/manifests/securo/securo-pluggy-ExternalSecret.yaml
+kube apply --server-side -f kubernetes/manifests/securo/securo-pluggy-ExternalSecret.yaml
 kube -n securo wait --for=condition=Ready externalsecret/securo-pluggy --timeout=120s
-kube -n securo get secret securo-runtime securo-pluggy
+kube -n securo get secret securo-runtime securo-pluggy securo-redis
 helmfile -f kubernetes/helmfile.yaml --selector name=securo apply
 kube -n securo get jobs,pods,httproutes
 kube apply --server-side -f kubernetes/manifests/securo/securo-redirect-HTTPRoute.yaml
@@ -38,5 +37,7 @@ curl --fail --silent --show-error https://securo.javazap.dev/api/health
 Confirm that both HTTPRoutes are accepted on the private gateway and that the hostname resolves to its private VIP. Finish initial administrator setup in Securo from the tailnet, then connect Pluggy through its widget. General registration is disabled. Check attachment upload and download and verify the provider is available before attempting a bank sync.
 
 After rotating the Pluggy items in Bitwarden, wait for ESO to sync the updated Secret and restart the Securo backend, worker, and scheduler so they reload their environment.
+
+The Redis ACL is persisted in the Coolify Redis configuration with AOF enabled. The previous in-cluster Redis StatefulSet is disabled and its PVC retains the pre-migration RDB snapshot. Before reverting to that snapshot, quiesce the backend and Celery and reconcile any jobs written to shared Redis since the cutover.
 
 [Upstream chart](https://artifacthub.io/packages/helm/securo/securo) · [Securo Pluggy setup](https://docs.usesecuro.com/docs/features/bank-sync/pluggy) · [PostgreSQL 18.7 release notes](https://www.postgresql.org/docs/release/18.7/)

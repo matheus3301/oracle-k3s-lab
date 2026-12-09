@@ -5,6 +5,10 @@ global:
 
 config:
   registrationEnabled: "false"
+  # The backend and Celery receive their authenticated URLs from securo-redis.
+  redisUrl: ""
+  celeryBrokerUrl: ""
+  celeryResultBackend: ""
   storageProvider: s3
   storageS3Bucket: securo-attachments
   storageS3Region: garage
@@ -24,14 +28,7 @@ postgresql:
   enabled: false
 
 redis:
-  image:
-    tag: 8.12.2-alpine
-  resources:
-    requests:
-      cpu: 25m
-      memory: 64Mi
-    limits:
-      memory: 256Mi
+  enabled: false
 
 persistence:
   attachments:
@@ -41,9 +38,11 @@ backend:
   resources:
     requests:
       cpu: 50m
-  extraEnvFrom: &pluggyEnv
+  extraEnvFrom: &backendSecrets
     - secretRef:
         name: securo-pluggy
+    - secretRef:
+        name: securo-redis
 
 frontend:
   resources:
@@ -54,10 +53,10 @@ celeryWorker:
   resources:
     requests:
       cpu: 50m
-  extraEnvFrom: *pluggyEnv
+  extraEnvFrom: *backendSecrets
 
 celeryBeat:
   resources:
     requests:
       cpu: 25m
-  extraEnvFrom: *pluggyEnv
+  extraEnvFrom: *backendSecrets
