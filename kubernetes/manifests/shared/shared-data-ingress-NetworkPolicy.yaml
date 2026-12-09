@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: shared-data-ingress
+  namespace: shared
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values: [shared-postgresql, shared-redis]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              k3s-lab-shared-data-client: "true"
+        - podSelector:
+            matchLabels:
+              k3s-lab-data-access: shared
+      ports:
+        - {protocol: TCP, port: 5432}
+        - {protocol: TCP, port: 6379}
+        # Istio ambient carries the original connection inside HBONE.
+        - {protocol: TCP, port: 15008}

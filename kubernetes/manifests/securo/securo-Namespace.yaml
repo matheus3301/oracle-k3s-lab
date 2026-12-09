@@ -5,3 +5,4 @@ metadata:
   labels:
     istio.io/dataplane-mode: ambient
     k3s-lab-ingress: private
+    k3s-lab-shared-data-client: "true"

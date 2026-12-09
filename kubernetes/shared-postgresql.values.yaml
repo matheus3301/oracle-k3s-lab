@@ -1,0 +1,64 @@
+global:
+  security:
+    # This upstream image pins PostgreSQL 18.7 and pgvector 1.0.0.
+    allowInsecureImages: true
+
+fullnameOverride: shared-postgresql
+architecture: standalone
+postgresqlDataDir: /var/lib/postgresql/18/docker
+
+image:
+  registry: docker.io
+  repository: pgvector/pgvector
+  tag: pg18-trixie
+  digest: sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+
+auth:
+  existingSecret: shared-postgresql-auth
+
+primary:
+  # Use the image's upstream PostgreSQL entrypoint and volume layout.
+  command: [/usr/local/bin/docker-entrypoint.sh]
+  args: [postgres]
+  extraEnvVars:
+    - name: POSTGRES_HOST_AUTH_METHOD
+      value: scram-sha-256
+  podSecurityContext:
+    fsGroup: 999
+  containerSecurityContext:
+    runAsUser: 999
+    runAsGroup: 999
+    readOnlyRootFilesystem: false
+  customStartupProbe:
+    exec:
+      command: [pg_isready, -h, 127.0.0.1, -U, postgres]
+    periodSeconds: 5
+    failureThreshold: 36
+  customReadinessProbe:
+    exec:
+      command: [pg_isready, -h, 127.0.0.1, -U, postgres]
+    periodSeconds: 5
+  customLivenessProbe:
+    exec:
+      command: [pg_isready, -h, 127.0.0.1, -U, postgres]
+    periodSeconds: 10
+    failureThreshold: 6
+  service:
+    type: ClusterIP
+  persistence:
+    mountPath: /var/lib/postgresql
+    storageClass: shared-local-path
+    size: 8Gi
+  persistentVolumeClaimRetentionPolicy:
+    enabled: true
+    whenScaled: Retain
+    whenDeleted: Retain
+  networkPolicy:
+    enabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
