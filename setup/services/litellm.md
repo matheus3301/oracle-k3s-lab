@@ -18,23 +18,21 @@ Scope the Redis ACL to keys matching `litellm:*`. Allow publishing and subscribi
 ## Deploy
 
 ```sh
-kubectl --context k3s-lab-01 apply -f kubernetes/manifests/litellm/litellm-Namespace.yaml
-kubectl --context k3s-lab-01 apply -f kubernetes/manifests/litellm/litellm-chatgpt-session-PersistentVolumeClaim.yaml
+kubectl --context k3s-lab-01 apply -k kubernetes/manifests/litellm
 helmfile -f kubernetes/helmfile.yaml --selector name=litellm sync
-kubectl --context k3s-lab-01 apply -f kubernetes/manifests/litellm/litellm-https-HTTPRoute.yaml
 kubectl --context k3s-lab-01 -n litellm rollout status deployment/litellm
 curl --fail https://litellm.javazap.dev/health/liveliness
 ```
 
 ## Manage providers
 
-The [Admin UI](https://litellm.javazap.dev/ui) manages models and provider credentials in PostgreSQL. In **Models + Endpoints → LLM Credentials**, add or rotate the Google AI Studio key under `google-ai-studio`. Attach that named credential to `gemini-3.8-flash`. Keep `LITELLM_SALT_KEY` unchanged so LiteLLM can decrypt stored credentials after rollouts.
+The [Admin UI](https://litellm.javazap.dev/ui) manages models and provider credentials in PostgreSQL. In **Models + Endpoints → LLM Credentials**, add or rotate the Google AI Studio key under `google-ai-studio`. Keep `LITELLM_SALT_KEY` unchanged so LiteLLM can decrypt stored credentials after rollouts.
 
-For a fresh database, add `gemini-3.8-flash` with provider model `gemini/gemini-3.8-flash` and the named Google AI Studio credential. Register additional API-backed deployments through the Admin UI or the [management API](https://docs.litellm.ai/docs/proxy/configuration/api).
+For a fresh database, add the `gemini-3.8-flash` deployment backed by `gemini/gemini-3.8-flash` with the `google-ai-studio` credential and `use_in_pass_through: true`. The catalog job uses that credential through the Google AI Studio pass-through route, follows every page of Google's model catalog, and persists deployments using the same named credential. Grant `google-ai-studio-catalog` to LiteLLM keys that should see these models. [Google AI Studio models API](https://ai.google.dev/api/models)
 
 ## Send requests
 
-Sign in to the [Playground](https://litellm.javazap.dev/ui/playground/) and select `gpt-6.2-sol` for the connected ChatGPT subscription or `gemini-3.8-flash` for Google AI Studio. For an OpenAI-compatible application, set its base URL to `https://litellm.javazap.dev/v1` and authenticate with a LiteLLM virtual key allowed to use the selected model. Gemini usage follows the Google project's quota and billing.
+Sign in to the [Playground](https://litellm.javazap.dev/ui/playground/) and select a model. For an OpenAI-compatible application, set its base URL to `https://litellm.javazap.dev/v1`, use a LiteLLM virtual key and query `/v1/models` for its catalog. The discovered Google models have IDs such as `gemini/gemini-3.8-flash`. Use the endpoint appropriate for the model's capabilities. Gemini usage follows the Google project's quota and billing.
 
 ## Use a ChatGPT subscription from Codex
 
@@ -52,4 +50,13 @@ kubectl --context k3s-lab-01 -n litellm exec deployment/litellm -- sh -ec '
 '
 ```
 
-The proxy stores and refreshes the session in a writable directory on the PVC. Keep the token file private and retain the single replica and worker. After authorizing the account, add `gpt-6.2-sol` backed by `chatgpt/gpt-6.2-sol` with model mode `responses` in the Admin UI or management API. Requests to that deployment use the connected subscription's quota. Grant access only to gateway users and keys intended to use that account. [LiteLLM ChatGPT provider](https://docs.litellm.ai/docs/providers/chatgpt)
+The proxy stores and refreshes the session in a writable directory on the PVC. Keep the token file private and retain the single replica and worker. Every 30 minutes, the `litellm-model-catalog` CronJob reads the session, fetches the selectable models for the latest stable Codex version and reconciles the deployments through LiteLLM's management API. It also reconciles the Google catalog independently. Grant `chatgpt-subscription` to the LiteLLM keys that should share this catalog and use the connected account's subscription quota. [LiteLLM ChatGPT provider](https://docs.litellm.ai/docs/providers/chatgpt)
+
+To populate the catalog immediately after authorization, start a job from the CronJob:
+
+```sh
+kubectl --context k3s-lab-01 -n litellm create job --from=cronjob/litellm-model-catalog litellm-model-catalog-initial
+kubectl --context k3s-lab-01 -n litellm logs job/litellm-model-catalog-initial
+```
+
+The job preserves the last catalog when discovery fails. After the session expires during inactivity, a request to a working ChatGPT model lets the gateway refresh it and the next scheduled run updates the catalog. When the account revokes the session, repeat the browser authorization.
