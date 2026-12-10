@@ -1,0 +1,39 @@
+fullnameOverride: redis-exporter
+rbac:
+  create: false
+serviceAccount:
+  create: false
+  name: redis-exporter
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
+  readOnlyRootFilesystem: true
+redisAddress: redis://shared-redis-master.shared.svc.cluster.local:6379
+auth:
+  enabled: true
+  redisUser: redis-exporter
+  secret:
+    name: redis-exporter-auth
+    key: password
+extraArgs:
+  config-command: "-"
+  connection-timeout: 5s
+  exclude-slowlog-metrics: true
+service:
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9121"
+resources:
+  requests:
+    cpu: 5m
+    memory: 32Mi
+  limits:
+    cpu: 100m
+    memory: 96Mi

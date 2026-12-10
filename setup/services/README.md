@@ -21,7 +21,9 @@ kube apply -f kubernetes/manifests/monitoring/monitoring-Namespace.yaml \
   -f kubernetes/manifests/registry/registry-Namespace.yaml
 kube apply --server-side -f kubernetes/manifests/monitoring/grafana-overview-ConfigMap.yaml \
   -f kubernetes/manifests/monitoring/grafana-kubernetes-ConfigMap.yaml \
-  -f kubernetes/manifests/monitoring/grafana-istio-ConfigMap.yaml
+  -f kubernetes/manifests/monitoring/grafana-istio-ConfigMap.yaml \
+  -f kubernetes/manifests/monitoring/grafana-shared-postgres-ConfigMap.yaml \
+  -f kubernetes/manifests/monitoring/grafana-shared-redis-ConfigMap.yaml
 python3 setup/services/bootstrap-secrets.py
 ```
 
@@ -52,9 +54,27 @@ annotations:
 
 The defaults are `http` and `/metrics`. If the port annotation is omitted, name the metrics port `metrics`, `http-metrics`, or `prometheus`. The VictoriaMetrics `/targets` endpoint shows the discovered targets and their scrape status. VictoriaMetrics Single uses Kubernetes service discovery directly. Scrape resources such as `VMServiceScrape` are part of the VictoriaMetrics Operator workflow. [VictoriaMetrics discovery](https://docs.victoriametrics.com/victoriametrics/sd_configs/#kubernetes_sd_configs) · [VMServiceScrape](https://docs.victoriametrics.com/operator/resources/vmservicescrape/)
 
+## Shared PostgreSQL and Redis exporters
+
+After the [shared data services](shared-data.md) are available, provision their exporter logins from an operator workstation. The bootstrap reuses the two password Secrets in `monitoring`. It gives the PostgreSQL login `pg_monitor` and access to the `postgres` database for instance-wide metrics, with a connection cap of three and a five-second statement timeout. The Redis ACL permits server information and latency commands and persists on the Redis volume. The exporter skips configuration and slow-log collection so the ACL can deny both as well as reads and writes on keys. [PostgreSQL exporter permissions](https://github.com/prometheus-community/postgres_exporter/blob/v0.21.1/docs/database-permissions.md) · [Redis exporter options](https://github.com/oliver006/redis_exporter/tree/v1.99.0)
+
+```sh
+python3 setup/services/bootstrap-secrets.py --shared-exporters
+kube apply --server-side \
+  -f kubernetes/manifests/monitoring/redis-exporter-ServiceAccount.yaml \
+  -f kubernetes/manifests/monitoring/shared-exporter-metrics-NetworkPolicy.yaml \
+  -f kubernetes/manifests/shared/shared-postgresql-monitoring-NetworkPolicy.yaml \
+  -f kubernetes/manifests/shared/shared-redis-monitoring-NetworkPolicy.yaml
+helmfile -f kubernetes/helmfile.yaml -l name=postgres-exporter -l name=redis-exporter apply
+```
+
+VictoriaMetrics discovers both ClusterIP Services by their scrape annotations. The NetworkPolicies grant each exporter access to its own database service and grant VictoriaMetrics access to the metrics endpoints. Check that the two targets are healthy and that `pg_up{job="postgres-exporter"}` and `redis_up{job="redis-exporter"}` both return 1. Use `pg_stat_database_numbackends{job="postgres-exporter"}` for connections by database. PostgreSQL 18 checkpoint activity comes from `pg_stat_checkpointer`.
+
 ## Dashboard sources
 
-Grafana mounts the ConfigMaps from `kubernetes/manifests/monitoring/` and lists the new dashboards in the Kubernetes and Istio folders. The Kubernetes dashboards cover cluster, namespaces, nodes, pods, API server, and CoreDNS. They are built from the community Kubernetes Views project at commit `a68e573596d8694c77325e25c1eb32c83a6d588e`. The seven Istio dashboards come from the Istio `1.32.1` sample bundle. The Wasm dashboard populates when workloads report Wasm extension metrics. The ConfigMaps select the VictoriaMetrics datasource, set lab defaults, and add stable UIDs where the source omits them. [Kubernetes dashboard source](https://github.com/dotdc/grafana-dashboards-kubernetes/tree/a68e573596d8694c77325e25c1eb32c83a6d588e) · [Istio dashboard source](https://github.com/istio/istio/blob/1.32.1/samples/addons/grafana.yaml) · [Dashboard license](dashboard-LICENSE.txt)
+Grafana mounts the ConfigMaps from `kubernetes/manifests/monitoring/`. The Kubernetes dashboards cover cluster, namespaces, nodes, pods, API server, and CoreDNS. They are built from the community Kubernetes Views project at commit `a68e573596d8694c77325e25c1eb32c83a6d588e`. The seven Istio dashboards come from the Istio `1.32.1` sample bundle. The Wasm dashboard populates when workloads report Wasm extension metrics. The ConfigMaps select the VictoriaMetrics datasource, set lab defaults, and add stable UIDs where the source omits them. [Kubernetes dashboard source](https://github.com/dotdc/grafana-dashboards-kubernetes/tree/a68e573596d8694c77325e25c1eb32c83a6d588e) · [Istio dashboard source](https://github.com/istio/istio/blob/1.32.1/samples/addons/grafana.yaml) · [Dashboard license](dashboard-LICENSE.txt)
+
+The PostgreSQL folder uses Grafana community dashboards 9628, 11376, 12485, 13115, 13494, 14114, and 22056. The Redis folder uses 763, 9338, 11835, 12165, 14615, 18345, and 25843. Each dashboard links to its original and records the revision in its description. The lab versions use the VictoriaMetrics datasource and exporter job labels. Legacy checkpoint metrics use their PostgreSQL 18 equivalents. Panels requiring custom collectors, query text, Redis configuration access, or another exporter were omitted.
 
 ## Browse, publish, and pull images
 
@@ -95,5 +115,7 @@ kube -n registry get secret zot-pull -o json |
 | Zot | `50m` / `500m` | `128Mi` / `512Mi` |
 | kube-state-metrics | `30m` / `200m` | `96Mi` / `256Mi` |
 | node-exporter | `30m` / `150m` | `48Mi` / `96Mi` |
+| postgres-exporter | `5m` / `100m` | `32Mi` / `96Mi` |
+| redis-exporter | `5m` / `100m` | `32Mi` / `96Mi` |
 
 Review CPU and memory requests and limits for every deployed container, including init containers, in `helmfile template` before applying. Check actual CPU and memory with `kubectl top pods --containers` after startup and under representative load.

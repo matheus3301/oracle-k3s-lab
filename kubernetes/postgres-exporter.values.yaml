@@ -1,0 +1,30 @@
+fullnameOverride: postgres-exporter
+rbac:
+  create: false
+serviceAccount:
+  create: false
+automountServiceAccountToken: false
+service:
+  port: 9187
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9187"
+config:
+  datasource:
+    host: shared-postgresql.shared.svc.cluster.local
+    database: postgres
+    user: postgres-exporter
+    passwordSecret:
+      name: postgres-exporter-auth
+      key: password
+    extraParams: connect_timeout=5
+  extraArgs:
+    - --collector.postmaster
+    - --collector.stat_checkpointer
+resources:
+  requests:
+    cpu: 5m
+    memory: 32Mi
+  limits:
+    cpu: 100m
+    memory: 96Mi
