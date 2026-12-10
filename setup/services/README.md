@@ -74,7 +74,16 @@ VictoriaMetrics discovers both ClusterIP Services by their scrape annotations. T
 
 Grafana mounts the ConfigMaps from `kubernetes/manifests/monitoring/`. The Kubernetes dashboards cover cluster, namespaces, nodes, pods, API server, and CoreDNS. They are built from the community Kubernetes Views project at commit `a68e573596d8694c77325e25c1eb32c83a6d588e`. The seven Istio dashboards come from the Istio `1.32.1` sample bundle. The Wasm dashboard populates when workloads report Wasm extension metrics. The ConfigMaps select the VictoriaMetrics datasource, set lab defaults, and add stable UIDs where the source omits them. [Kubernetes dashboard source](https://github.com/dotdc/grafana-dashboards-kubernetes/tree/a68e573596d8694c77325e25c1eb32c83a6d588e) · [Istio dashboard source](https://github.com/istio/istio/blob/1.32.1/samples/addons/grafana.yaml) · [Dashboard license](dashboard-LICENSE.txt)
 
-The PostgreSQL folder uses Grafana community dashboards 9628, 11376, 12485, 13115, 13494, 14114, and 22056. The Redis folder uses 763, 9338, 11835, 12165, 14615, 18345, and 25843. Each dashboard links to its original and records the revision in its description. The lab versions use the VictoriaMetrics datasource and exporter job labels. Legacy checkpoint metrics use their PostgreSQL 18 equivalents. Panels requiring custom collectors, query text, Redis configuration access, or another exporter were omitted.
+The shared data folders contain four community dashboards tailored to the metrics collected in this lab.
+
+| Dashboard | Scope | Source |
+| --- | --- | --- |
+| PostgreSQL Overview | Availability, connections, transactions, I/O, and database size | Grafana 12485 and the size panel from 13494 |
+| PostgreSQL Diagnostics | Server settings, long transactions, locks, temporary files, and checkpoints | Grafana 13494 |
+| Redis Overview | Memory, CPU, clients, network, cache hits, key expiry, and eviction | Grafana 18345 and the memory panel from 25843 |
+| Redis Command Performance | Most frequent and slowest commands, with current and historical views | Grafana 25843 |
+
+Keep one dashboard per operational purpose. Check a proposed dashboard's queries against the existing views before adding it. Each dashboard links to its source and records its revision in the description. The lab versions use VictoriaMetrics and the exporter job labels. Checkpoint panels use the PostgreSQL 18 metrics. Grafana polls the two ConfigMaps and removes provisioned dashboards whose files were removed.
 
 ## Browse, publish, and pull images
 

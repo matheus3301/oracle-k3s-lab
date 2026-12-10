@@ -75,12 +75,14 @@ dashboardProviders:
       - name: shared-postgres
         folder: PostgreSQL
         type: file
+        updateIntervalSeconds: 30
         allowUiUpdates: false
         options:
           path: /var/lib/grafana/dashboards/shared-postgres
       - name: shared-redis
         folder: Redis
         type: file
+        updateIntervalSeconds: 30
         allowUiUpdates: false
         options:
           path: /var/lib/grafana/dashboards/shared-redis
