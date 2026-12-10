@@ -157,6 +157,20 @@ releases:
             cpu: 150m
             memory: 96Mi
 
+  - name: postgres-exporter
+    namespace: monitoring
+    chart: prometheus-community/prometheus-postgres-exporter
+    version: 8.3.1
+    values:
+      - postgres-exporter.values.yaml
+
+  - name: redis-exporter
+    namespace: monitoring
+    chart: prometheus-community/prometheus-redis-exporter
+    version: 6.39.0
+    values:
+      - redis-exporter.values.yaml
+
   - name: zot
     namespace: registry
     chart: project-zot/zot

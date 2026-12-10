@@ -72,7 +72,23 @@ dashboardProviders:
         allowUiUpdates: false
         options:
           path: /var/lib/grafana/dashboards/istio
+      - name: shared-postgres
+        folder: PostgreSQL
+        type: file
+        updateIntervalSeconds: 30
+        allowUiUpdates: false
+        options:
+          path: /var/lib/grafana/dashboards/shared-postgres
+      - name: shared-redis
+        folder: Redis
+        type: file
+        updateIntervalSeconds: 30
+        allowUiUpdates: false
+        options:
+          path: /var/lib/grafana/dashboards/shared-redis
 dashboardsConfigMaps:
   lab: grafana-overview
   kubernetes: grafana-kubernetes
   istio: grafana-istio
+  shared-postgres: grafana-shared-postgres
+  shared-redis: grafana-shared-redis

@@ -1,8 +1,10 @@
-"""Bootstrap Grafana and Zot credentials on the lab cluster."""
+"""Bootstrap Grafana, Zot, and shared data exporter credentials on the lab cluster."""
 
 import argparse
 import base64
 import getpass
+import hashlib
+import hmac
 import json
 import secrets
 import subprocess
@@ -82,10 +84,77 @@ def add_zot_admin():
     )
 
 
+def exporter_password(name):
+    existing = read_secret("monitoring", name)
+    if existing:
+        return base64.b64decode(existing["data"]["password"]).decode()
+    password = secrets.token_urlsafe(40)
+    create_secret("monitoring", name, {"password": password})
+    return password
+
+
+def postgres_verifier(password):
+    salt = secrets.token_bytes(16)
+    iterations = 4096
+    salted = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
+    client_key = hmac.digest(salted, b"Client Key", "sha256")
+    stored_key = hashlib.sha256(client_key).digest()
+    server_key = hmac.digest(salted, b"Server Key", "sha256")
+    salt64, stored64, server64 = (
+        base64.b64encode(value).decode() for value in (salt, stored_key, server_key)
+    )
+    return f"SCRAM-SHA-256${iterations}:{salt64}${stored64}:{server64}"
+
+
+def bootstrap_shared_exporters():
+    password = exporter_password("postgres-exporter-auth")
+    verifier = postgres_verifier(password)
+    sql = f"""
+BEGIN;
+DO $$BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'postgres-exporter') THEN
+        CREATE ROLE "postgres-exporter";
+    END IF;
+END$$;
+ALTER ROLE "postgres-exporter" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
+  NOBYPASSRLS CONNECTION LIMIT 3 PASSWORD '{verifier}';
+GRANT pg_monitor TO "postgres-exporter";
+GRANT CONNECT ON DATABASE postgres TO "postgres-exporter";
+ALTER ROLE "postgres-exporter" IN DATABASE postgres SET default_transaction_read_only = on;
+ALTER ROLE "postgres-exporter" IN DATABASE postgres SET statement_timeout = '5s';
+ALTER ROLE "postgres-exporter" IN DATABASE postgres SET idle_in_transaction_session_timeout = '30s';
+COMMIT;
+"""
+    subprocess.run([
+        *CONTEXT, "-n", "shared", "exec", "-i", "statefulset/shared-postgresql", "-c", "postgresql",
+        "--", "psql", "-Xqw", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1",
+    ], input=sql, text=True, check=True)
+
+    password = exporter_password("redis-exporter-auth")
+    password_hash = hashlib.sha256(password.encode()).hexdigest()
+    acl = """
+export REDISCLI_AUTH="$(cat "$REDIS_PASSWORD_FILE")"
+result=$(redis-cli -e --raw -x ACL SETUSER redis-exporter reset on -@all +ping +info \
+  '+client|setname' '+client|setinfo' '+latency|latest' '+latency|histogram')
+test "$result" = OK
+test "$(redis-cli -e --raw ACL SAVE)" = OK
+"""
+    subprocess.run([
+        *CONTEXT, "-n", "shared", "exec", "-i", "statefulset/shared-redis-master", "-c", "redis",
+        "--", "bash", "-ec", acl,
+    ], input="#" + password_hash, text=True, check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--zot-admin", action="store_true", help="Add the personal Zot admin login")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--zot-admin", action="store_true", help="Add the personal Zot admin login")
+    modes.add_argument("--shared-exporters", action="store_true", help="Provision the shared data exporter logins")
     args = parser.parse_args()
+
+    if args.shared_exporters:
+        bootstrap_shared_exporters()
+        return
 
     if not read_secret("monitoring", "grafana-admin"):
         create_secret("monitoring", "grafana-admin", {
