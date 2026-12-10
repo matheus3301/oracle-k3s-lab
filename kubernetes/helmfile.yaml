@@ -27,6 +27,9 @@ repositories:
   - name: litellm
     url: ghcr.io/berriai/litellm/chart
     oci: true
+  - name: bifrost
+    url: ghcr.io/maximhq/helm-charts
+    oci: true
 
 helmDefaults:
   kubeContext: k3s-lab-01
@@ -214,3 +217,10 @@ releases:
     waitForJobs: true
     values:
       - litellm.values.yaml
+
+  - name: bifrost
+    namespace: bifrost
+    chart: bifrost/bifrost
+    version: 2.1.53
+    values:
+      - bifrost.values.yaml
