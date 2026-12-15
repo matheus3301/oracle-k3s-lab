@@ -28,7 +28,3 @@ Password authentication is disabled. Bifrost OSS requires the setup token to ope
 The dashboard manages the `google-ai-studio` credential under **Models → Model Providers → Google Gemini**. Bifrost stores it in SQLite and discovers models with the configured key. Inference requires authentication. Create a virtual key named for each client under **Governance → Virtual Keys** and send it as `Authorization: Bearer <key>` or in `x-bf-vk`. Grant the key access to both the desired models and their provider keys. Request logs show the virtual key name. [Bifrost virtual keys](https://github.com/maximhq/bifrost/blob/transports/v2.9.0/docs/features/governance/virtual-keys.mdx)
 
 The optional `javazap-bifrost` Codex profile on the operator Mac uses `https://ai-gateway.javazap.dev/chatgpt_passthrough/backend-api/codex`. The client passes its existing ChatGPT sign-in and the Bifrost virtual key through `x-bf-vk`. [Codex sign-in through Bifrost](https://github.com/maximhq/bifrost/blob/transports/v2.9.0/docs/cli-agents/codex-cli.mdx)
-
-## Resume LiteLLM
-
-LiteLLM is paused for evaluation. To resume it, set `gateway.replicaCount` to `1` in `kubernetes/litellm.values.yaml` and sync the `litellm` release. If `litellm-model-catalog` exists, set its `spec.suspend` to `false` after the deployment is ready. Its database, Redis configuration, runtime Secret and session volume are available for the existing release.
