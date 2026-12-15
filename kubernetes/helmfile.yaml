@@ -24,9 +24,6 @@ repositories:
   - name: bitnami
     url: registry-1.docker.io/bitnamicharts
     oci: true
-  - name: litellm
-    url: ghcr.io/berriai/litellm/chart
-    oci: true
   - name: bifrost
     url: ghcr.io/maximhq/helm-charts
     oci: true
@@ -208,15 +205,6 @@ releases:
     waitForJobs: true
     values:
       - securo.values.yaml
-
-  - name: litellm
-    namespace: litellm
-    chart: litellm/litellm
-    version: 1.113.0
-    timeout: 900
-    waitForJobs: true
-    values:
-      - litellm.values.yaml
 
   - name: bifrost
     namespace: bifrost
