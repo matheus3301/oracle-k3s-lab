@@ -43,7 +43,8 @@ bifrost:
     existingSecret: bifrost-runtime
   client:
     allowedOrigins:
+      - https://bitfrost.javazap.dev
       - https://bifrost.javazap.dev
       - https://ai-gateway.javazap.dev
     disableContentLogging: true
-    enforceAuthOnInference: false
+    enforceAuthOnInference: true

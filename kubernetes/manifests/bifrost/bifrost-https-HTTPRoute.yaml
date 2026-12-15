@@ -13,6 +13,7 @@ spec:
       namespace: istio-system
       sectionName: https
   hostnames:
+    - bitfrost.javazap.dev
     - bifrost.javazap.dev
     - ai-gateway.javazap.dev
   rules:
