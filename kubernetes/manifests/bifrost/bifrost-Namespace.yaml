@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bifrost
+  labels:
+    istio.io/dataplane-mode: ambient
+    k3s-lab-ingress: private
