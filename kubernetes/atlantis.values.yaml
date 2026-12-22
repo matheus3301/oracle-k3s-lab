@@ -2,9 +2,10 @@ defaultTFVersion: v1.17.2
 atlantisUrl: http://127.0.0.1:4141
 orgAllowlist: github.com/matheus3301/oracle-k3s-lab
 
-github:
-  user: fake
-vcsSecretName: atlantis-bootstrap
+# The nonempty map enables GitHub App mode. The slug comes from the Secret.
+githubApp:
+  slug: ''
+vcsSecretName: atlantis-github-app
 
 ingress:
   enabled: false
@@ -17,18 +18,23 @@ test:
   enabled: false
 
 environment:
-  ATLANTIS_ALLOW_COMMANDS: "version,plan"
+  ATLANTIS_ALLOW_COMMANDS: "version"
   ATLANTIS_ALLOW_FORK_PRS: "false"
   ATLANTIS_DISABLE_AUTOPLAN: "true"
   ATLANTIS_WEB_BASIC_AUTH: "true"
 environmentSecrets:
+  - name: ATLANTIS_GH_APP_ID
+    secretKeyRef:
+      name: atlantis-github-app
+      key: ATLANTIS_GH_APP_ID
+  - name: ATLANTIS_GH_APP_SLUG
+    secretKeyRef:
+      name: atlantis-github-app
+      key: ATLANTIS_GH_APP_SLUG
   - name: ATLANTIS_WEB_PASSWORD
     secretKeyRef:
-      name: atlantis-bootstrap
+      name: atlantis-ui
       key: web_password
-
-loadEnvFromSecrets:
-  - atlantis-pilot-postgres
 
 repoConfig: |
   repos:

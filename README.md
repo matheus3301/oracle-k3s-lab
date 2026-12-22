@@ -98,7 +98,7 @@ Terraform loads these files from a single root and manages them in the same stat
 
 ## Review and deploy
 
-Use Terraform 1.17.x and the locked Oracle provider. The OCI state lives in the dedicated PostgreSQL database `atlantis`, under the `oracle_k3s_lab` schema. PostgreSQL advisory locks serialize operations on this state. Load the workstation's backend settings from its private configuration before running `terraform init`. Keep saved plans on a private, encrypted filesystem. The [Atlantis runbook](setup/services/atlantis.md) covers backend access, the public PR pilot, and Garage backups.
+Use Terraform 1.17.x and the locked Oracle provider. The OCI state lives in the dedicated PostgreSQL database `atlantis`, under the `oracle_k3s_lab` schema. PostgreSQL advisory locks serialize operations on this state. Load the workstation's backend settings from its private configuration before running `terraform init`. Keep saved plans on a private, encrypted filesystem. The [Atlantis runbook](setup/services/atlantis.md) covers backend access and the GitHub App setup.
 
 From the repository root, configure a local OCI CLI profile with a short-lived security token. Create `terraform.tfvars` from the example for a new checkout.
 

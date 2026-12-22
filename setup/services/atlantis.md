@@ -1,21 +1,20 @@
 # Atlantis
 
-Atlantis runs as one ARM64 pod. A 2 GiB local-path claim stores its working directories and PR locks. Terraform state lives in PostgreSQL and uses PostgreSQL advisory locks. The release requests 50m CPU and 256 MiB of memory, with limits of 750m CPU and 1 GiB.
+Atlantis runs as one ARM64 pod. Its 2 GiB local-path claim stores working directories and PR locks. The release requests 50m CPU and 256 MiB of memory, with limits of 750m CPU and 1 GiB.
 
-## PostgreSQL
+## Terraform state
 
-| Stack | Database and schema | Role and execution |
-| --- | --- | --- |
-| OCI infrastructure | `atlantis.oracle_k3s_lab` | `atlantis_app` from the workstation |
-| Public PR pilot | `atlantis_pilot.oracle_k3s_pilot` | `atlantis_pilot_app` from the Atlantis pod |
+The Oracle K3s Lab root in `terraform/` uses database `atlantis` and schema `oracle_k3s_lab` on Coolify `shared-postgres`. Supply `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, and `PGSSLMODE` from private workstation configuration. The existing service uses Tailscale transport and runs PostgreSQL with TLS disabled, so this deployment uses `PGSSLMODE=disable`. The canonical state is in PostgreSQL. For a checkout with prior backend metadata, switch with `terraform init -reconfigure` after saving the old local state privately. Regenerate saved plans from before the backend migration. [Terraform PostgreSQL backend](https://developer.hashicorp.com/terraform/language/backend/pg)
 
-Both databases belong to the Coolify `shared-postgres` service. Each role may connect only to its own database and has no administrative privileges. Provide `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, and `PGSSLMODE` through private configuration. The current host uses a Tailscale connection and PostgreSQL has TLS disabled, so set `PGSSLMODE=disable` for this deployment. Deploy the pilot connection settings in the `atlantis-pilot-postgres` Kubernetes Secret. Keep OCI and authoritative database credentials on the trusted workstation. [Terraform PostgreSQL backend](https://developer.hashicorp.com/terraform/language/backend/pg)
+Reuse the database for stacks in the same trust boundary. Give every independent Terraform root its own `schema_name`. Each schema contains a `states` table with one row per Terraform workspace, including the `default` workspace used here. By default Terraform creates its backend objects during initialization. If an administrator restricts schema creation, provision the schema and grants before initializing that stack. Use a dedicated database or scoped roles for stronger isolation. Terraform's PostgreSQL advisory locks protect concurrent operations on the same state.
 
-For an existing checkout, preserve the local state as a protected recovery snapshot before switching. Initialize the revised backend in a clean checkout or use `terraform init -reconfigure` if the checkout has prior backend metadata. The production migration already ran. Check the current backend with `terraform state list` before planning. Terraform assigned a new lineage and restarted the destination serial during the migration. Regenerate any saved plans after switching.
+Atlantis reads each project's Terraform backend. One Atlantis installation can run projects backed by PostgreSQL or S3. For an S3-backed stack, configure the bucket, a unique key, and locking for that stack. [Terraform S3 backend](https://developer.hashicorp.com/terraform/language/backend/s3)
 
-## Deploy the public pilot
+## Activate the GitHub App
 
-Apply the namespace, NetworkPolicy, and HTTPRoute. The workload can reach CoreDNS, public HTTPS, and the shared PostgreSQL endpoint over the tailnet. It runs without a Kubernetes service account token. Set the current database IP in the NetworkPolicy if the tailnet address changes.
+Register a private GitHub App and install it only on `matheus3301/oracle-k3s-lab`. Configure its webhook at `https://atlantis-events.javazap.dev/events` and subscribe to issue comment and pull request events. The gateway serves only `POST /events`, and Atlantis validates every webhook signature. Store the PEM, webhook secret, App ID, and slug in the `atlantis-github-app` Secret as `key.pem`, `github_secret`, `ATLANTIS_GH_APP_ID`, and `ATLANTIS_GH_APP_SLUG`. The `atlantis-ui` Secret holds the UI password in `web_password`. [GitHub App setup](https://www.runatlantis.io/docs/access-credentials#github-app)
+
+Deploy after the App has been installed in GitHub and both Secrets exist.
 
 ```sh
 kubectl --context k3s-lab-01 apply --server-side -f kubernetes/manifests/atlantis
@@ -24,16 +23,6 @@ helmfile -f kubernetes/helmfile.yaml -l name=atlantis apply
 kubectl --context k3s-lab-01 -n atlantis rollout status statefulset/atlantis
 ```
 
-Register a private GitHub App and install it only on `matheus3301/oracle-k3s-lab`. Configure its webhook at `https://atlantis-events.javazap.dev/events`. The public gateway accepts only `POST /events`, and Atlantis validates the webhook signature. The GitHub App Secret provides the private key, webhook secret, and App ID. Store the UI password in the `web_password` key of the `atlantis-bootstrap` Secret. [GitHub App setup](https://www.runatlantis.io/docs/access-credentials#github-app) · [Atlantis security](https://www.runatlantis.io/docs/security)
+Comment `atlantis version` on a pull request to verify GitHub delivery. The public repository is allowed to run the version command. The Oracle state and credentials stay available through the workstation. For privileged plans and applies, connect an explicitly allowed private repository to a runner that serves trusted repositories and grant scoped backend and cloud credentials. [Atlantis security](https://www.runatlantis.io/docs/security)
 
-On a same-repository PR, comment `atlantis plan -p atlantis-pilot`. The expected proof is one planned `terraform_data.pilot` resource. Automatic plans and fork PRs are disabled. The pilot accepts plan and version commands and has no cloud credentials. Its database role cannot read the OCI state.
-
-The UI is available through `kubectl --context k3s-lab-01 -n atlantis port-forward statefulset/atlantis 4141:4141`. Open `http://127.0.0.1:4141` and sign in as `atlantis` using the UI Secret. The local unauthenticated health endpoint is `/healthz`.
-
-Use an isolated runner and private repository for future stacks that need cloud credentials. Review repository protections and use a separate database role per trust boundary before enabling apply.
-
-## Back up and recover the OCI state
-
-The [Garage backup service](atlantis-backup/) streams a PostgreSQL custom-format dump through CMS encryption and uploads the ciphertext to `s3://atlantis-state-backups/postgres/atlantis/` daily at 06:30 UTC. The VPS service uses the public recipient certificate and a Garage key scoped to this bucket. Keep the decryption key in protected storage outside the VPS. PostgreSQL and Garage share the same VPS. Recovery from VPS loss requires a separate copy of the ciphertext.
-
-Use `systemctl start atlantis-state-backup.service` on the VPS to take a fresh snapshot, and use `journalctl -u atlantis-state-backup.service` to find its object key. Download the encrypted object with the scoped Garage credentials. Decrypt and verify it with `openssl cms -decrypt -inform DER -binary -recip <recipient-certificate> -inkey <recovery-key>`. Restore the resulting dump into a dedicated temporary database with `pg_restore --exit-on-error --no-owner --no-privileges --dbname=<restore-db>` before considering recovery on the active backend. Confirm the resource and output counts and preserve a snapshot of the active state before a production restore.
+To open the UI, run `kubectl --context k3s-lab-01 -n atlantis port-forward statefulset/atlantis 4141:4141` and visit `http://127.0.0.1:4141`. Sign in as `atlantis` with the UI Secret. The local health endpoint is `/healthz`.

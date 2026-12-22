@@ -1,8 +1,8 @@
 version: 3
 automerge: false
 projects:
-  - name: atlantis-pilot
-    dir: automation/atlantis-pilot
+  - name: oracle-k3s-lab
+    dir: terraform
     terraform_version: v1.17.2
     autoplan:
       enabled: false
