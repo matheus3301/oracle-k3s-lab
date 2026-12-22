@@ -23,6 +23,6 @@ helmfile -f kubernetes/helmfile.yaml -l name=atlantis apply
 kubectl --context k3s-lab-01 -n atlantis rollout status statefulset/atlantis
 ```
 
-Comment `atlantis version` on a pull request to verify GitHub delivery. The public repository is allowed to run the version command. The Oracle state and credentials stay available through the workstation. For privileged plans and applies, connect an explicitly allowed private repository to a runner that serves trusted repositories and grant scoped backend and cloud credentials. [Atlantis security](https://www.runatlantis.io/docs/security)
+Comment `atlantis help` on a pull request to verify GitHub delivery and the App's ability to reply. The public repository is allowed to run the version command, which expects a project checkout from an earlier Terraform run. The Oracle state and credentials stay available through the workstation. For privileged plans and applies, connect an explicitly allowed private repository to a runner that serves trusted repositories and grant scoped backend and cloud credentials. [Atlantis security](https://www.runatlantis.io/docs/security)
 
 To open the UI, run `kubectl --context k3s-lab-01 -n atlantis port-forward statefulset/atlantis 4141:4141` and visit `http://127.0.0.1:4141`. Sign in as `atlantis` with the UI Secret. The local health endpoint is `/healthz`.
