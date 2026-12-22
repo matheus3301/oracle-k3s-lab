@@ -1,0 +1,47 @@
+defaultTFVersion: v1.17.2
+atlantisUrl: http://127.0.0.1:4141
+orgAllowlist: github.com/matheus3301/oracle-k3s-lab
+
+github:
+  user: fake
+vcsSecretName: atlantis-bootstrap
+
+ingress:
+  enabled: false
+service:
+  type: ClusterIP
+serviceAccount:
+  mount: false
+enableKubernetesBackend: false
+test:
+  enabled: false
+
+environment:
+  ATLANTIS_ALLOW_COMMANDS: "version,plan"
+  ATLANTIS_ALLOW_FORK_PRS: "false"
+  ATLANTIS_DISABLE_AUTOPLAN: "true"
+  ATLANTIS_WEB_BASIC_AUTH: "true"
+environmentSecrets:
+  - name: ATLANTIS_WEB_PASSWORD
+    secretKeyRef:
+      name: atlantis-bootstrap
+      key: web_password
+
+repoConfig: |
+  repos:
+    - id: github.com/matheus3301/oracle-k3s-lab
+      allow_custom_workflows: false
+      allowed_overrides: []
+      apply_requirements: [approved, mergeable, undiverged]
+
+volumeClaim:
+  dataStorage: 2Gi
+  storageClassName: local-path
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    cpu: 750m
+    memory: 1Gi

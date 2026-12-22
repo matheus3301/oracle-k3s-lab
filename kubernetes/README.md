@@ -21,7 +21,7 @@ kubernetes/
 
 The [Helmfile](helmfile.yaml) pins the chart versions, sets the release values, and orders dependencies. It uses the `k3s-lab-01` context. Helmfile matches the existing releases by name and namespace. Install [Helmfile](https://helmfile.readthedocs.io/en/stable/#installation) and its [Helm Diff plugin](https://github.com/databus23/helm-diff#install) on your workstation.
 
-For a fresh cluster, confirm the K3s Gateway API CRDs are ready and apply the Istio namespace manifest. Complete the [Bitwarden bootstrap](../setup/external-secrets/) and [prepare the metrics and registry namespaces and credentials](../setup/services/#prepare-namespaces-and-credentials) before applying all releases.
+For a fresh cluster, confirm the K3s Gateway API CRDs are ready and apply the Istio namespace manifest. Complete the [Bitwarden bootstrap](../setup/external-secrets/), [prepare the metrics and registry namespaces and credentials](../setup/services/#prepare-namespaces-and-credentials), and create the [Atlantis bootstrap resources](../setup/services/atlantis.md#start-the-bootstrap-release) before applying all releases.
 
 ```sh
 kubectl --context k3s-lab-01 wait --for=condition=Established crd/httproutes.gateway.networking.k8s.io --timeout=120s
@@ -36,6 +36,8 @@ helmfile -f kubernetes/helmfile.yaml apply
 ```
 
 The [services runbook](../setup/services/) covers VictoriaMetrics Single, Grafana, and Zot. Follow the [shared data services runbook](../setup/services/shared-data.md) to provision PostgreSQL and Redis, and complete the [Securo prerequisites](../setup/services/securo.md) before applying its release.
+
+The [Atlantis runbook](../setup/services/atlantis.md) covers bootstrap for the Terraform PR runner.
 
 ### Istio ambient
 
