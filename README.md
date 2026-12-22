@@ -98,9 +98,9 @@ Terraform loads these files from a single root and manages them in the same stat
 
 ## Review and deploy
 
-Use Terraform 1.17.x and the locked Oracle provider. This personal lab uses local state. Keep the state and plan on a private, encrypted filesystem. Use a shared backend with locking before collaborating.
+Use Terraform 1.17.x and the locked Oracle provider. The OCI state lives in the dedicated PostgreSQL database `atlantis`, under the `oracle_k3s_lab` schema. PostgreSQL advisory locks serialize operations on this state. Load the workstation's backend settings from its private configuration before running `terraform init`. Keep saved plans on a private, encrypted filesystem. The [Atlantis runbook](setup/services/atlantis.md) covers backend access, the public PR pilot, and Garage backups.
 
-From the repository root, configure a local OCI CLI profile with a short-lived security token:
+From the repository root, configure a local OCI CLI profile with a short-lived security token. Create `terraform.tfvars` from the example for a new checkout.
 
 ```sh
 oci session authenticate --region sa-saopaulo-1 --profile-name K3S_LAB
@@ -128,7 +128,7 @@ The VM starts from the newest matching Ubuntu 24.04 ARM64 platform image, or fro
 
 ## Daily Ampere retry
 
-The local Codex automation calls `automation/try_ampere.py` using the `K3S_LAB_AUTOMATION` OCI signing profile, Terraform 1.17.2 from mise, and the existing Terraform state. The script checks Ampere capacity in São Paulo and the tenancy's compute and storage inventory, then applies a saved plan only if its sole infrastructure change is creation of the approved private VM. After the script verifies that the VM is running, Codex sends a Bark notification and records its delivery locally. Use `automation/try_ampere.py --check` with Python 3 to verify the profile and plan without applying.
+The local Codex automation calls `automation/try_ampere.py` using the `K3S_LAB_AUTOMATION` OCI signing profile, Terraform 1.17.2 from mise, and the initialized OCI backend. An active retry job needs the workstation's PostgreSQL environment before running any Terraform commands. The script checks Ampere capacity in São Paulo and the tenancy's compute and storage inventory, then applies a saved plan only if its sole infrastructure change is creation of the approved private VM. After the script verifies that the VM is running, Codex sends a Bark notification and records its delivery locally. Use `automation/try_ampere.py --check` with Python 3 to verify the profile and plan without applying.
 
 ## Local checks
 

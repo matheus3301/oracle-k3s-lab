@@ -27,6 +27,9 @@ environmentSecrets:
       name: atlantis-bootstrap
       key: web_password
 
+loadEnvFromSecrets:
+  - atlantis-pilot-postgres
+
 repoConfig: |
   repos:
     - id: github.com/matheus3301/oracle-k3s-lab

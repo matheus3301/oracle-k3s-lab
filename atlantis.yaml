@@ -1,0 +1,8 @@
+version: 3
+automerge: false
+projects:
+  - name: atlantis-pilot
+    dir: automation/atlantis-pilot
+    terraform_version: v1.17.2
+    autoplan:
+      enabled: false

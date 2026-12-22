@@ -9,8 +9,22 @@ spec:
       app: atlantis
       release: atlantis
   policyTypes: [Ingress, Egress]
-  ingress: []
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: public
+      ports:
+        - {protocol: TCP, port: 4141}
   egress:
+    - to:
+        - ipBlock:
+            cidr: 100.89.227.61/32
+      ports:
+        - {protocol: TCP, port: 5432}
     - to:
         - namespaceSelector:
             matchLabels:
