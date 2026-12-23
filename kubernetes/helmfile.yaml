@@ -27,6 +27,8 @@ repositories:
   - name: bifrost
     url: ghcr.io/maximhq/helm-charts
     oci: true
+  - name: runatlantis
+    url: https://runatlantis.github.io/helm-charts
 
 helmDefaults:
   kubeContext: k3s-lab-01
@@ -212,3 +214,10 @@ releases:
     version: 2.1.53
     values:
       - bifrost.values.yaml
+
+  - name: atlantis
+    namespace: atlantis
+    chart: runatlantis/atlantis
+    version: 7.9.0
+    values:
+      - atlantis.values.yaml
