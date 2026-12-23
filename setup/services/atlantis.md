@@ -1,6 +1,6 @@
 # Atlantis
 
-Atlantis runs as one ARM64 pod. Its 2 GiB local-path claim stores working directories and PR locks. The release requests 50m CPU and 256 MiB of memory, with limits of 750m CPU and 1 GiB.
+Atlantis runs as one ARM64 pod. Its 2 GiB local-path claim stores working directories and PR locks. The release requests 100m CPU and 384 MiB of memory, with limits of 1 CPU and 1.5 GiB.
 
 ## Terraform state
 
@@ -23,6 +23,8 @@ helmfile -f kubernetes/helmfile.yaml -l name=atlantis apply
 kubectl --context k3s-lab-01 -n atlantis rollout status statefulset/atlantis
 ```
 
-Comment `atlantis help` on a pull request to verify GitHub delivery and the App's ability to reply. The public repository is allowed to run the version command, which expects a project checkout from an earlier Terraform run. The Oracle state and credentials stay available through the workstation. For privileged plans and applies, connect an explicitly allowed private repository to a runner that serves trusted repositories and grant scoped backend and cloud credentials. [Atlantis security](https://www.runatlantis.io/docs/security)
+Comment `atlantis help` on a pull request to verify webhook delivery and the App's ability to reply. The repository owner can run `atlantis plan -p oracle-k3s-lab` from an owner-authored same-repository PR targeting `main`. GitHub shows the plan check. Atlantis suppresses plan details in public comments. Automatic plans, fork PRs, and repository-defined workflows are disabled. The plan identity has read-only access to OCI and to the Oracle Terraform state. [Atlantis security](https://www.runatlantis.io/docs/security)
+
+The workstation administers the runner identity from `bootstrap/atlantis-oci`. Its Terraform state uses the separate `oracle_atlantis_iam` schema. The server reads `atlantis-oracle-oci`, `atlantis-oracle-inputs`, and `atlantis-oracle-postgres` in namespace `atlantis`. Keep the OCI signing key, Terraform inputs, and PostgreSQL login in those Secrets. The login can use advisory locks and read the lab state table. It has no access to the IAM bootstrap state. Run applies with the established workstation identity.
 
 To open the UI, run `kubectl --context k3s-lab-01 -n atlantis port-forward statefulset/atlantis 4141:4141` and visit `http://127.0.0.1:4141`. Sign in as `atlantis` with the UI Secret. The local health endpoint is `/healthz`.

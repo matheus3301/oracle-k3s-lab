@@ -21,6 +21,11 @@ spec:
         - {protocol: TCP, port: 4141}
   egress:
     - to:
+        - ipBlock:
+            cidr: 100.89.227.61/32
+      ports:
+        - {protocol: TCP, port: 5432}
+    - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system

@@ -18,7 +18,9 @@ test:
   enabled: false
 
 environment:
-  ATLANTIS_ALLOW_COMMANDS: "version"
+  ATLANTIS_ALLOW_COMMANDS: "version,plan"
+  ATLANTIS_FAIL_ON_PRE_WORKFLOW_HOOK_ERROR: "true"
+  ATLANTIS_CHECKOUT_STRATEGY: merge
   ATLANTIS_ALLOW_FORK_PRS: "false"
   ATLANTIS_DISABLE_AUTOPLAN: "true"
   ATLANTIS_WEB_BASIC_AUTH: "true"
@@ -36,12 +38,55 @@ environmentSecrets:
       name: atlantis-ui
       key: web_password
 
+loadEnvFromSecrets:
+  - atlantis-oracle-postgres
+
+extraVolumes:
+  - name: oci-credentials
+    secret:
+      secretName: atlantis-oracle-oci
+      defaultMode: 0440
+  - name: lab-inputs
+    secret:
+      secretName: atlantis-oracle-inputs
+      defaultMode: 0440
+extraVolumeMounts:
+  - name: oci-credentials
+    mountPath: /home/atlantis/.oci
+    readOnly: true
+  - name: lab-inputs
+    mountPath: /var/run/atlantis-inputs
+    readOnly: true
+
 repoConfig: |
   repos:
     - id: github.com/matheus3301/oracle-k3s-lab
+      workflow: oracle
       allow_custom_workflows: false
       allowed_overrides: []
+      autodiscover:
+        mode: disabled
+      silence_pr_comments: [plan]
       apply_requirements: [approved, mergeable, undiverged]
+      pre_workflow_hooks:
+        - description: Restrict Oracle plans to the repository owner's branches and commands
+          run: |
+            if [ "$COMMAND_NAME" = plan ]; then
+              test "$USER_NAME" = matheus3301 &&
+              test "$PULL_AUTHOR" = matheus3301 &&
+              test "$HEAD_REPO_OWNER/$HEAD_REPO_NAME" = matheus3301/oracle-k3s-lab &&
+              test "$BASE_BRANCH_NAME" = main &&
+              test "$PROJECT_NAME" = oracle-k3s-lab &&
+              test -z "$COMMENT_ARGS"
+            fi
+  workflows:
+    oracle:
+      plan:
+        steps:
+          - init:
+              extra_args: ["-lockfile=readonly"]
+          - plan:
+              extra_args: ["-var-file=/var/run/atlantis-inputs/lab.tfvars.json", "-lock-timeout=30s"]
 
 volumeClaim:
   dataStorage: 2Gi
@@ -49,8 +94,8 @@ volumeClaim:
 
 resources:
   requests:
-    cpu: 50m
-    memory: 256Mi
+    cpu: 100m
+    memory: 384Mi
   limits:
-    cpu: 750m
-    memory: 1Gi
+    cpu: "1"
+    memory: 1536Mi
