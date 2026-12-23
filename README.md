@@ -80,6 +80,10 @@ flowchart LR
     PrivateNLB -->|TCP 80 and 443| Private -->|hello-private.javazap.dev| HelloPrivate
 ```
 
+## Terraform pull requests with Atlantis
+
+The repository owner can request a real Oracle Terraform plan with `atlantis plan -p oracle-k3s-lab` on a same-repository PR to `main`. Atlantis reads the live state from PostgreSQL and refreshes OCI through a read-only identity. GitHub shows the plan result as a check while the plan details stay in Atlantis. See the [public verification PR](https://github.com/matheus3301/oracle-k3s-lab/pull/7) and the [Atlantis runbook](setup/services/atlantis.md).
+
 ## Terraform files
 
 Terraform loads these files from a single root and manages them in the same state.
