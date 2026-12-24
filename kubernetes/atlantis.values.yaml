@@ -5,7 +5,7 @@ orgAllowlist: github.com/matheus3301/oracle-k3s-lab
 # The nonempty map enables GitHub App mode. The slug comes from the Secret.
 githubApp:
   slug: ''
-vcsSecretName: atlantis-github-app
+vcsSecretName: atlantis-unified-github-app
 
 ingress:
   enabled: false
@@ -27,11 +27,11 @@ environment:
 environmentSecrets:
   - name: ATLANTIS_GH_APP_ID
     secretKeyRef:
-      name: atlantis-github-app
+      name: atlantis-unified-github-app
       key: ATLANTIS_GH_APP_ID
   - name: ATLANTIS_GH_APP_SLUG
     secretKeyRef:
-      name: atlantis-github-app
+      name: atlantis-unified-github-app
       key: ATLANTIS_GH_APP_SLUG
   - name: ATLANTIS_WEB_PASSWORD
     secretKeyRef:

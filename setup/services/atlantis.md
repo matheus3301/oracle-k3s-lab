@@ -12,7 +12,7 @@ Atlantis reads each project's Terraform backend. One Atlantis installation can r
 
 ## Activate the GitHub App
 
-Register a private GitHub App and install it only on `matheus3301/oracle-k3s-lab`. Configure its webhook at `https://atlantis-events.javazap.dev/events` and subscribe to issue comment and pull request events. The gateway serves only `POST /events`, and Atlantis validates every webhook signature. Store the PEM, webhook secret, App ID, and slug in the `atlantis-github-app` Secret as `key.pem`, `github_secret`, `ATLANTIS_GH_APP_ID`, and `ATLANTIS_GH_APP_SLUG`. The `atlantis-ui` Secret holds the UI password in `web_password`. [GitHub App setup](https://www.runatlantis.io/docs/access-credentials#github-app)
+Install the private GitHub App `Atlantis Matheus` on `matheus3301/oracle-k3s-lab` and `matheus3301/infra`. Configure the public repository webhook at `https://atlantis-events.javazap.dev/events` with issue comment and pull request events. The private repository uses its own signed webhook and isolated runner. The gateway serves only `POST /events`, and Atlantis validates every webhook signature. Store the PEM, webhook secret, App ID, and slug in the `atlantis-unified-github-app` Secret as `key.pem`, `github_secret`, `ATLANTIS_GH_APP_ID`, and `ATLANTIS_GH_APP_SLUG`. The `atlantis-ui` Secret holds the UI password in `web_password`. [GitHub App setup](https://www.runatlantis.io/docs/access-credentials#github-app)
 
 Deploy after the App has been installed in GitHub and both Secrets exist.
 
